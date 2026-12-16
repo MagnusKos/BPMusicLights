@@ -45,6 +45,10 @@ Flash and monitor:
     pio run -t upload
     pio device monitor   (115200)
 
+Serial control tool, stdlib python3 only:
+    ./ctl.py               # interactive
+    ./ctl.py p + - g o k   # one-shot
+
 Stage 2 note: Arduino core 4.4 is recent. Before wiring in ESP32-A2DP,
 check its release notes against core 4.x; if it does not build, pin this
 project to an older platform version for stage 2 rather than patching

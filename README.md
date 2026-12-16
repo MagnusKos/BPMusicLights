@@ -63,6 +63,14 @@ Build, flash, watch:
     pio run -t upload
     pio device monitor
 
+Control without the monitor:
+
+    ./ctl.py                # interactive, q quits
+    ./ctl.py p + + - g o k  # one-shot keys
+
+Port defaults to /dev/ttyUSB0, override with BPML_PORT. Stdlib python3,
+no extra packages needed.
+
 Host-side checks for the color logic:
 
     g++ -std=c++17 -Wall -Wextra -Isrc src/colors.cpp test/test_colors.cpp -o /tmp/test_colors && /tmp/test_colors
