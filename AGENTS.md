@@ -22,8 +22,33 @@ PSRAM, classic BT. Linux host.
 ## Plan of record
 
 Arduino framework, ESP32-A2DP (pschatzmann) for audio reception, beat
-detection on the PCM stream, RMT for pixel output. Nothing of this is
-built yet.
+detection on the PCM stream, RMT for pixel output.
+
+Stages:
+1. Bench bring-up, no BT: patterns, tuning tools, color policy. DONE,
+   flashed, serial CLI answered on the live board.
+2. A2DP sink, PCM frames in. NOT STARTED.
+3. Beat detection driving the patterns. NOT STARTED.
+
+## Toolchain
+
+PlatformIO Core 6.2.0, user-local install, binary at
+~/.platformio/penv/bin/pio (add to PATH). Versions pinned in
+platformio.ini after a verified build: espressif32@9.0.0, Arduino
+framework 4.4.0, Adafruit NeoPixel@1.16.0. First build downloads the
+toolchain and takes ~12 minutes; rebuilds are seconds.
+
+Host-side color checks, no framework:
+    g++ -std=c++17 -Wall -Wextra -Isrc src/colors.cpp test/test_colors.cpp -o /tmp/test_colors && /tmp/test_colors
+
+Flash and monitor:
+    pio run -t upload
+    pio device monitor   (115200)
+
+Stage 2 note: Arduino core 4.4 is recent. Before wiring in ESP32-A2DP,
+check its release notes against core 4.x; if it does not build, pin this
+project to an older platform version for stage 2 rather than patching
+the library.
 
 ## Rules
 

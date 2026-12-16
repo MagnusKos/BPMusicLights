@@ -42,11 +42,61 @@ string as well.
 
 ## Software
 
-Nothing written yet. The plan is Arduino core, the ESP32-A2DP library to
-receive the stream as PCM, beat detection on the samples, and the RMT
-peripheral to clock out pixel data, since RMT is nearly free in CPU
-terms. No audio output happens here, so I2S stays unused.
+Stage 1, the bench bring-up, is written and running: no Bluetooth, no audio,
+just lights and the tuning tools. Next stages: receive audio over A2DP,
+then detect the beat and drive the lights from it.
+
+Layout:
+
+- `platformio.ini` - build config, versions pinned after a verified build
+- `src/config.h` - every tunable in one place: pin, pixel count, driver
+  flags, brightness cap, the hue bands the color policy uses
+- `src/colors.*` - the color pipeline (HSV to RGB, gamma, the no-violet and
+  reduced-blue rules). Pure C++ with no Arduino dependencies, so the same
+  code builds on the host and is covered by `test/test_colors.cpp`
+- `src/main.cpp` - the strip driver, the patterns, and a serial console for
+  live tuning
+
+Build, flash, watch:
+
+    pio run
+    pio run -t upload
+    pio device monitor
+
+Host-side checks for the color logic:
+
+    g++ -std=c++17 -Wall -Wextra -Isrc src/colors.cpp test/test_colors.cpp -o /tmp/test_colors && /tmp/test_colors
+
+## Tuning the strip
+
+The sketch talks at 115200 baud. Keys: `p` next pattern, `+`/`-`
+brightness, `g` gamma on/off, `o` color order, `k` 400/800 kHz, `?` help.
+
+Start with the `diag` pattern. It lights pixel 0 red, 1 green, 2 blue,
+3 white, 4 gray, all raw values. If pixel 0 is not red, the color order is
+wrong: press `o` until it is. Write the working order down, that is the
+fixed setting for this string.
+
+The `ramp` pattern shows a grayscale staircase from 0 to 255 across the
+string. Toggle `g` and compare: with gamma the low end looks smooth,
+without it the first bulbs jump from black to bright and the steps look
+uneven. That unevenness is the "some RGB values looked odd" effect: it is
+missing gamma, not broken pixels. The mid-bulb gray at ~128 is another
+giveaway, it should look noticeably darker than half brightness with
+gamma on.
+
+If colors flicker or land on wrong bulbs, the string is a 400 kHz variant:
+press `k` and see if it settles. If nothing lights at all, check the data
+wire is on the input end of the string (arrow on the pixel PCBs) and that
+the resistor is in line.
+
+The color rules live in `config.h` as hue bands: 236 to 335 degrees is
+violet and purple, never shown, it jumps to dim blue or pink. 200 to 236
+is blue, dimmed to about 60 percent. Christmas palette colors are chosen
+inside the allowed ranges, the `cycle` pattern shows the rule in motion.
 
 ## Status
 
-Feasibility checked, all parts on hand, nothing works yet.
+Stage 1 runs on the board. Bench tuning of the real string is pending
+(wire the string, run diag and ramp, settle the color order and speed).
+Then Bluetooth.
