@@ -48,16 +48,22 @@ then detect the beat and drive the lights from it.
 
 Layout:
 
-- `platformio.ini` - build config, versions pinned after a verified build
+- `platformio.ini` - build config, versions pinned after a verified build.
+  ESP32-A2DP is pinned by git tag because the library is not in this
+  PlatformIO registry mirror
 - `src/config.h` - every tunable in one place: pin, pixel count, driver
-  flags, brightness cap, the hue bands the color policy uses
+  flags, brightness cap, the hue bands the color policy uses, bluetooth
+  name and standby level
 - `src/colors.*` - the color pipeline (HSV to RGB, gamma, the no-violet and
-  reduced-blue rules). Pure C++ with no Arduino dependencies, so the same
-  code builds on the host and is covered by `test/test_colors.cpp`
-- `src/main.cpp` - the strip driver, the patterns, and a serial console for
-  live tuning
+  reduced-blue rules, the after-gamma dimmer). Pure C++ with no Arduino
+  dependencies, so the same code builds on the host and is covered by
+  `test/test_colors.cpp`
+- `src/audio.*` - PCM frame energy (stage-3 seed). Also host-testable
+- `src/main.cpp` - the strip driver, the patterns, the Bluetooth sink,
+  and a serial console for live tuning
 
-Build, flash, watch:
+Build, flash, watch (if `pio` is not found in a new terminal, run
+`source ~/.bashrc` or reopen the terminal, the PATH line is there):
 
     pio run
     pio run -t upload
@@ -71,9 +77,9 @@ Control without the monitor:
 Port defaults to /dev/ttyUSB0, override with BPML_PORT. Stdlib python3,
 no extra packages needed.
 
-Host-side checks for the color logic:
+Host-side checks for the color and audio logic:
 
-    g++ -std=c++17 -Wall -Wextra -Isrc src/colors.cpp test/test_colors.cpp -o /tmp/test_colors && /tmp/test_colors
+    g++ -std=c++17 -Wall -Wextra -Isrc src/colors.cpp src/audio.cpp test/test_colors.cpp -o /tmp/test_colors && /tmp/test_colors
 
 ## Tuning the strip
 
@@ -105,12 +111,30 @@ violet and purple, never shown, it jumps to dim blue or pink. 200 to 236
 is blue, dimmed to about 60 percent. Christmas palette colors are chosen
 inside the allowed ranges, the `cycle` pattern shows the rule in motion.
 
+## Bluetooth
+
+The device shows up in the phone's Bluetooth settings as `BPMusicLights`.
+Pair once, connect, play music from any app.
+
+One firmware detail that matters: Arduino core 4.4 frees Classic
+Bluetooth memory at boot unless the sketch overrides `btClassicInUse()`
+(main.cpp does). Without that override the A2DP sink starts silently
+dead, no errors, nothing discoverable. Do not remove the override.
+
+While no phone is connected, the patterns run as before. On connect, the
+patterns yield: the strip goes to a dim warm-white standby, and while PCM
+frames actually arrive it glows brighter with the frame energy. Paused
+music falls back to standby within a quarter second. Disconnect brings
+the patterns back. The serial state line shows `bt=on` or `bt=off`, and
+the `b` key prints the live Bluetooth stack status.
+
+Planned, deliberately not built yet: a triple-blue blink on pairing and
+triple-green on connection. Note that pairing only fires the first time
+(or after unpairing on the phone), later connects are connections only.
+
 ## Status
 
-Stage 1 is done. Bench-verified on the real string: RGB order, 400 kHz
-(both speeds decode, 400 kept for timing margin), clean PSU cycling, no
-failures in a one-hour soak, about 1.2 V drop along the string with no
-visible effect (accepted; if the tail ever glitches on bright bursts,
-inject 5V at the far end). The five black bulbs at the dark end of the
-ramp with gamma on are expected: at gamma 2.5 anything below 26/255 maps
-under one output step. Next: Bluetooth.
+Stage 1 done. Stage 2 (A2DP sink, connect-gating, standby, energy glow)
+is built, flashed and boot-verified; the remaining gate is the real phone
+session: pair, connect, play, watch standby/glow, disconnect, watch the
+patterns return. After that: connection blinks, then beat detection.

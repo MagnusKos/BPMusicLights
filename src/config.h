@@ -24,3 +24,8 @@ constexpr uint16_t HUE_BLUE_MIN = 200;
 constexpr uint8_t BLUE_DIM_NUM = 150;      // dim factor: 150/255 of value
 
 constexpr uint8_t FRAME_MS = 20;           // ~50 fps
+
+// --- bluetooth (stage 2) ---
+constexpr const char* BT_NAME = "BPMusicLights";
+constexpr uint8_t STANDBY_V = 45;           // warm-white standby level, connected + paused
+constexpr uint32_t AUDIO_TIMEOUT_MS = 250;  // no PCM frames this long -> standby

@@ -25,6 +25,12 @@ PSRAM, classic BT. Linux host.
 - Brightness invariant: dim() runs AFTER gammaCorrect in setPixel.
   Dimming in the HSV value domain collapses the low range to black and
   rounds dim warm colors to pure red. Do not move it back.
+- CRITICAL for core 4.4: initArduino() frees Classic BT memory at boot
+  unless btClassicInUse() returns true. main.cpp overrides it; without
+  that override the A2DP sink starts silently dead (controller stopped,
+  bluedroid UNINITIALIZED, phones see nothing, no error output). Diagnose
+  with the 'b' serial key. The stack is now confirmed: controller=started
+  bluedroid=ENABLED, mac printed, ~124KB heap cost.
 - The chip is silicon rev v1.0 and that is fine for this stack. The old
   NuttX deprecation story is irrelevant here, we do not use NuttX.
 
@@ -35,20 +41,32 @@ detection on the PCM stream, RMT for pixel output.
 
 Stages:
 1. Bench bring-up, no BT: patterns, tuning tools, color policy. DONE,
-   flashed, serial CLI answered on the live board.
-2. A2DP sink, PCM frames in. NOT STARTED.
+   bench-verified.
+2. A2DP sink, PCM frames in, connect-gating. BUILT, FLASHED,
+   BOOT-VERIFIED. Phone session (pair/connect/play/disconnect) is the
+   open gate. Connection blinks deliberately deferred until after the
+   phone works.
 3. Beat detection driving the patterns. NOT STARTED.
 
 ## Toolchain
 
-PlatformIO Core 6.2.0, user-local install, binary at
-~/.platformio/penv/bin/pio (add to PATH). Versions pinned in
+PlatformIO Core 6.2.0, user-local install. Binary at
+~/.platformio/penv/bin/pio; PATH is exported from ~/.bashrc (if a
+terminal says "command not found", source ~/.bashrc or open a new one,
+the installer itself never touches shell config). Versions pinned in
 platformio.ini after a verified build: espressif32@9.0.0, Arduino
-framework 4.4.0, Adafruit NeoPixel@1.16.0. First build downloads the
-toolchain and takes ~12 minutes; rebuilds are seconds.
+framework 4.4.0, Adafruit NeoPixel@1.16.0, ESP32-A2DP v1.8.12 pinned
+by git tag (the library is absent from this registry mirror, GitHub is
+the source). ESP32-A2DP v1.8.12 builds clean against core 4.4.0, no
+platform downgrade needed. First build downloads the toolchain and
+takes ~12 minutes; rebuilds are seconds.
 
-Host-side color checks, no framework:
-    g++ -std=c++17 -Wall -Wextra -Isrc src/colors.cpp test/test_colors.cpp -o /tmp/test_colors && /tmp/test_colors
+Flash usage is 84% of the default app partition. If stage 3 needs room,
+switch to a larger partition scheme (board_build.partitions) rather
+than trimming code.
+
+Host-side color and audio checks, no framework:
+    g++ -std=c++17 -Wall -Wextra -Isrc src/colors.cpp src/audio.cpp test/test_colors.cpp -o /tmp/test_colors && /tmp/test_colors
 
 Flash and monitor:
     pio run -t upload

@@ -3,6 +3,7 @@
 #include <cstdio>
 #include "colors.h"
 #include "config.h"
+#include "audio.h"
 
 static int failures = 0;
 #define CHECK(cond)                                        \
@@ -74,6 +75,34 @@ int main() {
     for (int i = 0; i < PALETTE_SIZE; i++) {
         CHECK(PALETTE[i].h < HUE_VIOLET_MIN || PALETTE[i].h >= HUE_VIOLET_MAX);
     }
+
+    // --- pcmLevel: silence, scaling, clipping, negatives, degenerate input ---
+    uint16_t zeros[64] = {0};
+    CHECK(pcmLevel((const uint8_t*)zeros, sizeof(zeros)) == 0);
+
+    uint16_t loud[64];
+    for (auto& v : loud) v = 32767;
+    CHECK(pcmLevel((const uint8_t*)loud, sizeof(loud)) == 255);   // clipped
+
+    uint16_t mid[64];
+    for (auto& v : mid) v = 6400;
+    CHECK(pcmLevel((const uint8_t*)mid, sizeof(mid)) == 100);     // 6400/64
+
+    uint16_t neg[64];
+    for (auto& v : neg) v = (uint16_t)-3200;
+    CHECK(pcmLevel((const uint8_t*)neg, sizeof(neg)) == 50);      // magnitude only
+
+    CHECK(pcmLevel(nullptr, 0) == 0);
+    CHECK(pcmLevel((const uint8_t*)zeros, 1) == 0);               // < 2 bytes
+
+    // stride: samples at indices 0,4,8... are the ones counted
+    uint16_t one[4] = {32767, 0, 0, 0};
+    CHECK(pcmLevel((const uint8_t*)one, sizeof(one)) == 255);
+    uint16_t off[4] = {0, 32767, 0, 0};
+    CHECK(pcmLevel((const uint8_t*)off, sizeof(off)) == 0);       // not sampled
+
+    // odd byte length: whole samples only
+    CHECK(pcmLevel((const uint8_t*)one, 7) == 255);
 
     if (failures == 0) {
         printf("all checks passed\n");

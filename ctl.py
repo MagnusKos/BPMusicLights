@@ -24,6 +24,7 @@ KEYS = {
     "g": "toggle gamma",
     "o": "cycle color order",
     "k": "toggle 400/800 kHz",
+    "b": "bluetooth stack status",
     "?": "help from device",
 }
 

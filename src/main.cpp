@@ -1,10 +1,15 @@
 #include <Arduino.h>
 #include <Adafruit_NeoPixel.h>
+#include <BluetoothA2DPSink.h>
+#include "esp_bt.h"
+#include "esp32-hal-bt.h"
 #include "config.h"
 #include "colors.h"
+#include "audio.h"
 
-// Stage 1: bench bring-up, no Bluetooth, no audio. Plain christmas lights
-// plus the tuning tools (raw channel test, grayscale ramp, live toggles).
+// Stage 2: Bluetooth A2DP sink. Phone connects -> patterns yield to the
+// connected state: warm-white standby while paused, an energy glow while
+// PCM frames flow. Disconnect -> patterns come back.
 
 enum Pattern { P_DIAG, P_RAMP, P_STATIC, P_TWINKLE, P_CHASE, P_CYCLE, P_COUNT };
 const char* const PATTERN_NAMES[P_COUNT] = {"diag", "ramp", "static", "twinkle", "chase", "cycle"};
@@ -21,6 +26,26 @@ static const char* const ORDER_NAMES[] = {"RGB", "GRB", "RBG", "BRG", "GBR", "BG
 
 static Hsv px[LED_COUNT];  // per-pixel state for twinkle
 
+// Arduino core 4.4's initArduino() frees Classic Bluetooth memory at boot
+// unless btClassicInUse() says otherwise (libraries are supposed to set it
+// via constructor; ESP32-A2DP v1.8.12 does not, it predates this core).
+// Without this override the A2DP sink dies silently: controller never comes
+// up, no visible error, phones see nothing on discovery.
+bool btClassicInUse(void) { return true; }
+
+static BluetoothA2DPSink a2dp;
+
+// Written by the BT task, read by the render loop. Aligned byte writes
+// are atomic on the ESP32, no locking needed for this use.
+static volatile uint8_t audioLevel = 0;    // smoothed PCM energy, 0..255
+static volatile uint32_t lastAudioMs = 0;  // last frame arrival time
+
+static void audioReader(const uint8_t* data, uint32_t len) {
+    const uint8_t level = pcmLevel(data, len);
+    audioLevel = (uint8_t)(((uint8_t)audioLevel * 7 + level) / 8);  // EMA
+    lastAudioMs = millis();
+}
+
 static void rebuildStrip() {
     delete strip;
     strip = new Adafruit_NeoPixel(LED_COUNT, LED_PIN,
@@ -30,13 +55,32 @@ static void rebuildStrip() {
 }
 
 static void printState() {
-    Serial.printf("pattern=%s order=%s speed=%skHz gamma=%s brightness=%d/255\n",
-                  PATTERN_NAMES[pattern], ORDER_NAMES[orderIdx],
-                  khz400 ? "400" : "800", gammaOn ? "on" : "off", brightness);
+    Serial.printf("pattern=%s bt=%s order=%s speed=%skHz gamma=%s brightness=%d/255\n",
+                  PATTERN_NAMES[pattern], a2dp.is_connected() ? "on" : "off",
+                  ORDER_NAMES[orderIdx], khz400 ? "400" : "800",
+                  gammaOn ? "on" : "off", brightness);
 }
 
 static void printHelp() {
-    Serial.println("keys: p next pattern | +/- brightness | g gamma | o color order | k 400/800kHz | ? help");
+    Serial.println("keys: p next pattern | +/- brightness | g gamma | o color order | k 400/800kHz | b bt status | ? help");
+}
+
+// Runtime Bluetooth diagnostics: the Arduino core compiles IDF logging
+// down to errors-only, so the stack's own progress messages are invisible.
+// This prints the facts we can query directly.
+static void printBTStatus() {
+    const char* names[] = {"UNINITIALIZED", "INITIALIZED", "ENABLED"};
+    const int st = (int)esp_bluedroid_get_status();
+    char macStr[18] = "unavailable";  // NULL once crashed the board: real clue
+    const uint8_t* mac = esp_bt_dev_get_address();
+    if (mac) {
+        snprintf(macStr, sizeof(macStr), "%02X:%02X:%02X:%02X:%02X:%02X",
+                 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    }
+    Serial.printf("bt: controller=%s bluedroid=%s mac=%s connected=%s heap=%u\n",
+                  btStarted() ? "started" : "stopped",
+                  (st >= 0 && st <= 2) ? names[st] : "?", macStr,
+                  a2dp.is_connected() ? "yes" : "no", ESP.getFreeHeap());
 }
 
 static void setPixel(int i, Hsv c) {
@@ -54,7 +98,7 @@ static void clearAll() {
     for (int i = 0; i < LED_COUNT; i++) setPixelRaw(i, 0, 0, 0);
 }
 
-// --- patterns ---
+// --- patterns (disconnected state) ---
 
 static void renderDiag() {
     // Raw channel test, bypasses gamma/policy/brightness on purpose.
@@ -117,6 +161,20 @@ static void renderCycle(uint32_t now) {
     }
 }
 
+// --- connected state ---
+
+static void renderStandby() {
+    Hsv warm = PALETTE[0];
+    warm.v = STANDBY_V;
+    for (int i = 0; i < LED_COUNT; i++) setPixel(i, warm);
+}
+
+static void renderGlow() {
+    Hsv warm = PALETTE[0];
+    warm.v = (uint8_t)(STANDBY_V + ((uint16_t)audioLevel * (255 - STANDBY_V) >> 8));
+    for (int i = 0; i < LED_COUNT; i++) setPixel(i, warm);
+}
+
 // --- control ---
 
 static void selectPattern(int p) {
@@ -149,6 +207,7 @@ static void handleSerial() {
             case 'g': gammaOn = !gammaOn; printState(); break;
             case 'o': orderIdx = (orderIdx + 1) % 6; rebuildStrip(); printState(); break;
             case 'k': khz400 = !khz400; rebuildStrip(); printState(); break;
+            case 'b': printBTStatus(); break;
             case '?': case 'h': printHelp(); break;
             default: break;  // ignore newlines and unknown keys
         }
@@ -161,24 +220,40 @@ void setup() {
     randomSeed(analogRead(0));  // seed only, noise quality irrelevant here
     rebuildStrip();
     Serial.println();
-    Serial.println("BPMusicLights stage 1: christmas lights");
+    Serial.println("BPMusicLights stage 2: bluetooth");
+    Serial.printf("pair with: %s\n", BT_NAME);
     printHelp();
     selectPattern(P_STATIC);
+    a2dp.set_stream_reader(audioReader, false);  // no I2S output, we consume PCM
+    a2dp.start(BT_NAME);
+    delay(2000);  // let the stack come up before asking it for status
+    printBTStatus();
 }
 
 void loop() {
     handleSerial();
     static uint32_t lastFrame = 0;
+    static bool btLast = false;
     const uint32_t now = millis();
+    const bool bt = a2dp.is_connected();
+    if (bt != btLast) {
+        btLast = bt;
+        Serial.printf("bt %s\n", bt ? "connected" : "disconnected");
+    }
     if (now - lastFrame >= FRAME_MS) {
         lastFrame = now;
-        switch (pattern) {
-            case P_DIAG:    renderDiag();      break;
-            case P_RAMP:    renderRamp();      break;
-            case P_STATIC:  renderStatic();    break;
-            case P_TWINKLE: renderTwinkle();   break;
-            case P_CHASE:   renderChase(now);  break;
-            case P_CYCLE:   renderCycle(now);  break;
+        if (bt) {
+            if (now - lastAudioMs < AUDIO_TIMEOUT_MS) renderGlow();
+            else renderStandby();
+        } else {
+            switch (pattern) {
+                case P_DIAG:    renderDiag();      break;
+                case P_RAMP:    renderRamp();      break;
+                case P_STATIC:  renderStatic();    break;
+                case P_TWINKLE: renderTwinkle();   break;
+                case P_CHASE:   renderChase(now);  break;
+                case P_CYCLE:   renderCycle(now);  break;
+            }
         }
         strip->show();
     }
