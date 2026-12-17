@@ -68,6 +68,14 @@ Rgb dim(Rgb c, uint8_t level) {
     };
 }
 
+Rgb levelColor(Hsv base, uint8_t level, uint8_t master, bool gamma) {
+    Rgb rgb = hsvToRgb(sanitize(base));
+    if (gamma) rgb = gammaCorrect(rgb);
+    return dim(dim(rgb, level), master);
+}
+
+const Hsv STANDBY_COLOR = {30, 140, 255};  // amber ember
+
 const Hsv PALETTE[] = {
     {35, 60, 255},    // warm white
     {0, 255, 255},    // red

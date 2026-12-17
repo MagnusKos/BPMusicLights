@@ -100,11 +100,15 @@ gamma, not broken pixels.
 
 Brightness is a linear dimmer applied to the final gamma-corrected
 color, so 40/255 really is about 16 percent of full and the whole range
-is usable. An earlier version scaled the HSV value before the gamma
-curve instead, which raised the level to the power 2.5: level 40 lit at
-1 percent, dim warm white collapsed to pure red from table rounding,
-and patterns went black below level 50. If that ever comes back, check
-the order of `gammaCorrect` and `dim` in `setPixel`.
+is usable. The rule underneath, learned three times: the gamma table
+must only ever see full-intensity colors, and all intensity variation
+(master brightness, standby, glow, twinkle decay, chase tail) is linear
+dimming after it, through `levelColor` and `dim`. Encoding intensity in
+the HSV value sends it through the power-2.5 curve and the table's
+floor, which kills the smaller channels first: master dimming went
+black below level 50, standby came out pure red, dying twinkles flashed
+red. Standby is amber rather than white because a white-ish color at
+standby brightness reads cold to the eye.
 
 The color rules live in `config.h` as hue bands: 236 to 335 degrees is
 violet and purple, never shown, it jumps to dim blue or pink. 200 to 236
@@ -135,8 +139,9 @@ to new pairings. To try it, delete the device on the phone and pair
 again.
 
 While no phone is connected, the patterns run as before. On connect, the
-patterns yield: the strip goes to a dim warm-white standby, and while PCM
-frames actually arrive it glows brighter with the frame energy. Paused
+patterns yield: the strip goes to a dim amber standby, and while PCM
+frames actually arrive it glows brighter with the frame energy (the
+amber sweeps up in brightness, it does not change hue). Paused
 music falls back to standby within a quarter second. Disconnect brings
 the patterns back. The serial state line shows `bt=on` or `bt=off`, and
 the `b` key prints the live Bluetooth stack status.

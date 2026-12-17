@@ -27,8 +27,12 @@ constexpr uint8_t FRAME_MS = 20;           // ~50 fps
 
 // --- bluetooth (stage 2) ---
 constexpr const char* BT_NAME = "BPMusicLights";
-constexpr uint8_t STANDBY_V = 45;           // warm-white standby level, connected + paused
 constexpr uint32_t AUDIO_TIMEOUT_MS = 250;  // no PCM frames this long -> standby
+
+// Warm-white standby level, applied AFTER gamma via levelColor().
+// This is not an HSV value: encoding it there re-created the red-collapse
+// bug (v=45 -> gamma table -> (3,2,2) -> dim -> pure red).
+constexpr uint8_t STANDBY_LEVEL = 45;
 
 // --- pairing ---
 // A fixed, self-chosen pairing code is not possible against modern phones:

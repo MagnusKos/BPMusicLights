@@ -24,7 +24,15 @@ static bool khz400 = LED_KHZ400_DEFAULT;
 static const uint8_t ORDERS[] = {NEO_RGB, NEO_GRB, NEO_RBG, NEO_BRG, NEO_GBR, NEO_BGR};
 static const char* const ORDER_NAMES[] = {"RGB", "GRB", "RBG", "BRG", "GBR", "BGR"};
 
-static Hsv px[LED_COUNT];  // per-pixel state for twinkle
+// Twinkle pixel: full-intensity color plus a decaying level. The decay
+// must live in the level (post-gamma), never in the HSV value: dying
+// pixels whose v sinks through the gamma table's floor lose their
+// smaller channels first and flash red.
+struct Tw {
+    Hsv color;
+    uint8_t level;
+};
+static Tw px[LED_COUNT];
 
 // Arduino core 4.4's initArduino() frees Classic Bluetooth memory at boot
 // unless btClassicInUse() says otherwise (libraries are supposed to set it
@@ -135,15 +143,15 @@ static void renderStatic() {
 
 static void renderTwinkle() {
     for (int i = 0; i < LED_COUNT; i++) {
-        if (px[i].v > 4) px[i].v = (uint8_t)(px[i].v * 250 >> 8);
-        else px[i].v = 0;
-        setPixel(i, px[i]);
+        if (px[i].level > 4) px[i].level = (uint8_t)(px[i].level * 250 >> 8);
+        else px[i].level = 0;
+        Rgb rgb = levelColor(px[i].color, px[i].level, brightness, gammaOn);
+        strip->setPixelColor(i, rgb.r, rgb.g, rgb.b);
     }
     // a few relights per second on average
     if (random(100) < 30) {
-        Hsv c = PALETTE[random(PALETTE_SIZE)];
-        c.v = (uint8_t)(140 + random(116));
-        px[random(LED_COUNT)] = c;
+        px[random(LED_COUNT)] = {PALETTE[random(PALETTE_SIZE)],
+                                 (uint8_t)(140 + random(116))};
     }
 }
 
@@ -155,9 +163,8 @@ static void renderChase(uint32_t now) {
     for (int t = 0; t < TAIL; t++) {
         const int idx = head - t;
         if (idx < 0 || idx >= LED_COUNT) continue;
-        Hsv cc = c;
-        cc.v = (uint8_t)(255 - t * 255 / TAIL);
-        setPixel(idx, cc);
+        Rgb rgb = levelColor(c, (uint8_t)(255 - t * 255 / TAIL), brightness, gammaOn);
+        strip->setPixelColor(idx, rgb.r, rgb.g, rgb.b);
     }
 }
 
@@ -173,16 +180,18 @@ static void renderCycle(uint32_t now) {
 
 // --- connected state ---
 
-static void renderStandby() {
-    Hsv warm = PALETTE[0];
-    warm.v = STANDBY_V;
-    for (int i = 0; i < LED_COUNT; i++) setPixel(i, warm);
+// Warm white at a perceptual level. levelColor() converts at full
+// intensity and dims after gamma: encoding the level in the HSV value
+// re-created the red-collapse bug (standby showed pure red).
+static void renderConnected(uint8_t level) {
+    Rgb rgb = levelColor(STANDBY_COLOR, level, brightness, gammaOn);
+    for (int i = 0; i < LED_COUNT; i++) strip->setPixelColor(i, rgb.r, rgb.g, rgb.b);
 }
 
+static void renderStandby() { renderConnected(STANDBY_LEVEL); }
+
 static void renderGlow() {
-    Hsv warm = PALETTE[0];
-    warm.v = (uint8_t)(STANDBY_V + ((uint16_t)audioLevel * (255 - STANDBY_V) >> 8));
-    for (int i = 0; i < LED_COUNT; i++) setPixel(i, warm);
+    renderConnected(STANDBY_LEVEL + ((uint16_t)audioLevel * (255 - STANDBY_LEVEL) >> 8));
 }
 
 // --- control ---
@@ -190,7 +199,7 @@ static void renderGlow() {
 static void selectPattern(int p) {
     pattern = p;
     if (pattern == P_TWINKLE) {
-        for (auto& c : px) c = {0, 0, 0};
+        for (auto& p : px) p.level = 0;
     }
     printState();
     if (pattern == P_RAMP) {

@@ -104,6 +104,35 @@ int main() {
     // odd byte length: whole samples only
     CHECK(pcmLevel((const uint8_t*)one, 7) == 255);
 
+    // --- levelColor: intensity after gamma; dying pixels never turn pure red ---
+    // Regression for the standby bug: warm white dimmed via Hsv v=45
+    // came out of the gamma table as (3,2,2) and the master dimmer as
+    // pure red (1,0,0). Rendered through levelColor it must stay warm
+    // white at every level.
+    Rgb st = levelColor(PALETTE[0], 45, 120);
+    CHECK(st.g > 0 && st.b > 0);                  // not single-channel red
+    CHECK(st.r <= st.g * 2);                      // channels comparable
+    Rgb full = levelColor(PALETTE[0], 255, 255);
+    CHECK(full.r == 255 && full.g > 150 && full.b > 100);  // exact passthrough
+    Rgb black = levelColor(PALETTE[0], 0, 120);
+    CHECK(black.r == 0 && black.g == 0 && black.b == 0);
+    // a mid level with full master keeps the warm-white channel ratios
+    Rgb half = levelColor(PALETTE[0], 128, 255);
+    CHECK(half.g > 0 && half.b > 0 && half.r > half.g && half.g > half.b);
+
+    // standby is amber, unmistakably warm even at dim levels
+    Rgb amber = levelColor(STANDBY_COLOR, 45, 120);
+    CHECK(amber.r > amber.g && amber.g > amber.b && amber.b > 0);
+
+    // dying twinkles: colors at decay level 30 must keep every channel.
+    // Via the HSV value the gamma floor ate pink down to (1,0,0).
+    Rgb pinkLow = levelColor(PALETTE[5], 30, 255);
+    CHECK(pinkLow.g > 0 && pinkLow.b > 0);
+    Rgb warmLow = levelColor(PALETTE[0], 30, 255);
+    CHECK(warmLow.g > 0 && warmLow.b > 0);
+    Rgb goldLow = levelColor(PALETTE[3], 30, 255);
+    CHECK(goldLow.g > 0 && goldLow.b >= 0 && goldLow.r > 0);
+
     if (failures == 0) {
         printf("all checks passed\n");
         return 0;

@@ -29,6 +29,17 @@ Rgb gammaCorrect(Rgb c);
 // power 2.5 and collapses the lower half of the brightness range to black.
 Rgb dim(Rgb c, uint8_t level);
 
+// A base color at a perceptual level: convert at FULL intensity, gamma,
+// then dim by level and master. Levels must never be encoded in the HSV
+// value instead: v=30 through the gamma table collapses pink to pure red
+// (the dying-twinkle bug) and v=45 collapsed warm white the same way
+// (the standby bug).
+Rgb levelColor(Hsv base, uint8_t level, uint8_t master, bool gamma = true);
+
+// Standby/glow color: amber, saturated enough to stay warm at low levels
+// where the eye desaturates white-ish colors toward cold gray.
+extern const Hsv STANDBY_COLOR;
+
 // Christmas palette, violet excluded by construction.
 extern const Hsv PALETTE[];
 extern const int PALETTE_SIZE;

@@ -22,9 +22,11 @@ PSRAM, classic BT. Linux host.
 - Bench result: ~1.2 V drop along the string, no visible effect, owner
   accepted it. If tail pixels glitch at bright peaks later, the fix is
   tail-end power injection, not firmware.
-- Brightness invariant: dim() runs AFTER gammaCorrect in setPixel.
-  Dimming in the HSV value domain collapses the low range to black and
-  rounds dim warm colors to pure red. Do not move it back.
+- Brightness invariant, learned three times: the gamma table only ever
+  sees full-intensity colors. ALL intensity control (master brightness,
+  standby, glow, twinkle decay, chase tail) is post-gamma linear dimming
+  via dim()/levelColor(), never HSV v. Violations show as red-shifted
+  dying pixels, red standby, or black low-brightness patterns.
 - CRITICAL for core 4.4: initArduino() frees Classic BT memory at boot
   unless btClassicInUse() returns true. main.cpp overrides it; without
   that override the A2DP sink starts silently dead (controller stopped,
