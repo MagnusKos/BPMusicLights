@@ -35,6 +35,16 @@ bool btClassicInUse(void) { return true; }
 
 static BluetoothA2DPSink a2dp;
 
+// Pairing gate (numeric comparison): set when a phone requests pairing,
+// cleared when the 'y' key accepts it.
+static volatile bool pairingPending = false;
+
+static void onPinCodeRequest(int code) {
+    pairingPending = true;
+    Serial.printf("pairing: request from phone, code %06d\n", code);
+    Serial.println("pairing: send 'y' to accept; ignoring lets the phone time out");
+}
+
 // Written by the BT task, read by the render loop. Aligned byte writes
 // are atomic on the ESP32, no locking needed for this use.
 static volatile uint8_t audioLevel = 0;    // smoothed PCM energy, 0..255
@@ -62,7 +72,7 @@ static void printState() {
 }
 
 static void printHelp() {
-    Serial.println("keys: p next pattern | +/- brightness | g gamma | o color order | k 400/800kHz | b bt status | ? help");
+    Serial.println("keys: p next pattern | +/- brightness | g gamma | o color order | k 400/800kHz | b bt status | y accept pairing | ? help");
 }
 
 // Runtime Bluetooth diagnostics: the Arduino core compiles IDF logging
@@ -208,6 +218,15 @@ static void handleSerial() {
             case 'o': orderIdx = (orderIdx + 1) % 6; rebuildStrip(); printState(); break;
             case 'k': khz400 = !khz400; rebuildStrip(); printState(); break;
             case 'b': printBTStatus(); break;
+            case 'y':
+                if (pairingPending) {
+                    pairingPending = false;
+                    a2dp.confirm_pin_code();
+                    Serial.println("pairing: confirm sent");
+                } else {
+                    Serial.println("pairing: no request pending");
+                }
+                break;
             case '?': case 'h': printHelp(); break;
             default: break;  // ignore newlines and unknown keys
         }
@@ -224,6 +243,10 @@ void setup() {
     Serial.printf("pair with: %s\n", BT_NAME);
     printHelp();
     selectPattern(P_STATIC);
+    if (PAIRING_REQUIRE_CONFIRM) {
+        a2dp.activate_pin_code(true);  // numeric comparison instead of just-works
+        a2dp.set_on_pin_code_request(onPinCodeRequest);
+    }
     a2dp.set_stream_reader(audioReader, false);  // no I2S output, we consume PCM
     a2dp.start(BT_NAME);
     delay(2000);  // let the stack come up before asking it for status

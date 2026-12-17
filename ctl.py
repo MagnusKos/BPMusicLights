@@ -25,6 +25,7 @@ KEYS = {
     "o": "cycle color order",
     "k": "toggle 400/800 kHz",
     "b": "bluetooth stack status",
+    "y": "accept pending pairing",
     "?": "help from device",
 }
 

@@ -29,3 +29,11 @@ constexpr uint8_t FRAME_MS = 20;           // ~50 fps
 constexpr const char* BT_NAME = "BPMusicLights";
 constexpr uint8_t STANDBY_V = 45;           // warm-white standby level, connected + paused
 constexpr uint32_t AUDIO_TIMEOUT_MS = 250;  // no PCM frames this long -> standby
+
+// --- pairing ---
+// A fixed, self-chosen pairing code is not possible against modern phones:
+// they always negotiate SSP, whose codes are stack-generated per pairing.
+// true = numeric comparison: the phone shows a random 6-digit code, the same
+// code is printed on our serial console, and pairing completes only after
+// the 'y' key accepts it. false = just works (any phone pairs silently).
+constexpr bool PAIRING_REQUIRE_CONFIRM = true;

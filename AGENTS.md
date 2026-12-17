@@ -31,6 +31,10 @@ PSRAM, classic BT. Linux host.
   bluedroid UNINITIALIZED, phones see nothing, no error output). Diagnose
   with the 'b' serial key. The stack is now confirmed: controller=started
   bluedroid=ENABLED, mac printed, ~124KB heap cost.
+- Pairing: numeric comparison gated by 'y' (PAIRING_REQUIRE_CONFIRM in
+  config.h). A fixed pairing code is impossible against modern phones
+  (SSP codes are stack-generated); do not hunt for a fixed-PIN API, the
+  IDF 6.1 header only offers fixed pins for legacy pairing.
 - The chip is silicon rev v1.0 and that is fine for this stack. The old
   NuttX deprecation story is irrelevant here, we do not use NuttX.
 
@@ -42,11 +46,13 @@ detection on the PCM stream, RMT for pixel output.
 Stages:
 1. Bench bring-up, no BT: patterns, tuning tools, color policy. DONE,
    bench-verified.
-2. A2DP sink, PCM frames in, connect-gating. BUILT, FLASHED,
-   BOOT-VERIFIED. Phone session (pair/connect/play/disconnect) is the
-   open gate. Connection blinks deliberately deferred until after the
-   phone works.
+2. A2DP sink, PCM frames in, connect-gating, pairing gate. DONE,
+   phone-verified (pairing with 'y' confirm, bond survives power loss,
+   audio + standby/glow work).
 3. Beat detection driving the patterns. NOT STARTED.
+
+Deferred queue, owner's order: glow tuning, connection blinks
+(triple-blue pairing / triple-green connection), stage 3.
 
 ## Toolchain
 

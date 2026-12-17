@@ -121,6 +121,19 @@ Bluetooth memory at boot unless the sketch overrides `btClassicInUse()`
 (main.cpp does). Without that override the A2DP sink starts silently
 dead, no errors, nothing discoverable. Do not remove the override.
 
+Pairing: a fixed self-chosen code is not possible against modern phones,
+they always negotiate SSP whose codes are stack-generated per pairing.
+What the firmware does instead (configurable in `config.h`,
+`PAIRING_REQUIRE_CONFIRM`): numeric comparison. The phone displays a
+random 6-digit code during pairing, the same code is printed on the
+serial console, and pairing completes only after the `y` key accepts
+it (`./ctl.py y`). Ignoring the request lets the phone time out. Set
+the config flag to false for plain just-works pairing.
+
+The bond created before this feature stays valid: the gate only applies
+to new pairings. To try it, delete the device on the phone and pair
+again.
+
 While no phone is connected, the patterns run as before. On connect, the
 patterns yield: the strip goes to a dim warm-white standby, and while PCM
 frames actually arrive it glows brighter with the frame energy. Paused
@@ -134,7 +147,9 @@ triple-green on connection. Note that pairing only fires the first time
 
 ## Status
 
-Stage 1 done. Stage 2 (A2DP sink, connect-gating, standby, energy glow)
-is built, flashed and boot-verified; the remaining gate is the real phone
-session: pair, connect, play, watch standby/glow, disconnect, watch the
-patterns return. After that: connection blinks, then beat detection.
+Stage 1 done. Stage 2 done and phone-verified: pairing (numeric
+comparison, 'y' gate, bond persists across power loss via NVS),
+connection, audio reception. Deferred, in owner's priority order:
+glow tuning (the energy scaling is a first guess), connection blinks
+(triple-blue pairing, triple-green connection), then stage 3 beat
+detection.
