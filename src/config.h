@@ -6,9 +6,9 @@ constexpr int LED_PIN = 27;     // data pin (allowed: 16,17,18,25,26,27)
 constexpr int LED_COUNT = 50;   // bulbs on the string
 
 // --- driver flags to tune against the real string ---
-// Most 5V WS2811 strings run 800 kHz. If colors flicker or land on wrong
-// bulbs, toggle with 'k' from the serial console (400 kHz variant exists).
-constexpr bool LED_KHZ400_DEFAULT = false;
+// Bench-verified: this string decodes both 400 and 800 kHz. 400 is kept
+// for the wider timing margin on the below-spec 3.3V data signal.
+constexpr bool LED_KHZ400_DEFAULT = true;
 
 // --- power ---
 // 50 pixels * 60 mA * (120/255)^2 ~ 0.65 A typical, well under the 3 A PSU.

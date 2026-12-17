@@ -16,6 +16,15 @@ PSRAM, classic BT. Linux host.
 - 50 WS2811 pixels, 5V string, one addressable pixel per bulb.
 - Data pin: one of GPIO 16/17/18/25/26/27, through a 330-470R series
   resistor. ESP32 GND tied to PSU GND. PSU is external 5V 3A.
+- String bench-verified: RGB color order, decodes both 400 and 800 kHz
+  (400 is the default, kept for timing margin). Re-check with diag/'k'
+  only if the wiring changes.
+- Bench result: ~1.2 V drop along the string, no visible effect, owner
+  accepted it. If tail pixels glitch at bright peaks later, the fix is
+  tail-end power injection, not firmware.
+- Brightness invariant: dim() runs AFTER gammaCorrect in setPixel.
+  Dimming in the HSV value domain collapses the low range to black and
+  rounds dim warm colors to pure red. Do not move it back.
 - The chip is silicon rev v1.0 and that is fine for this stack. The old
   NuttX deprecation story is irrelevant here, we do not use NuttX.
 

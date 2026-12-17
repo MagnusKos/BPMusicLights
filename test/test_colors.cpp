@@ -58,6 +58,18 @@ int main() {
         prev = v;
     }
 
+    // --- dim: linear, after gamma, channel ratios preserved ---
+    // Regression for the bench bug: warm white dimmed to 24/255 used to
+    // come out as pure red (1,0,0) because dimming hit the value domain
+    // before the gamma table. It must dim all channels together.
+    CHECK(sameRgb(dim({0, 0, 0}, 200), {0, 0, 0}));
+    CHECK(sameRgb(dim({255, 255, 255}, 255), {255, 255, 255}));
+    CHECK(sameRgb(dim({240, 240, 240}, 128), {120, 120, 120}));
+    CHECK(sameRgb(dim({240, 120, 60}, 128), {120, 60, 30}));
+    CHECK(sameRgb(dim({39, 30, 20}, 24), {3, 2, 1}));
+    CHECK(dim({39, 30, 20}, 24).g > 0);  // the old bug gave g == 0
+    CHECK(sameRgb(dim({255, 255, 255}, 1), {0, 0, 0}));
+
     // --- palette must not contain forbidden hues ---
     for (int i = 0; i < PALETTE_SIZE; i++) {
         CHECK(PALETTE[i].h < HUE_VIOLET_MIN || PALETTE[i].h >= HUE_VIOLET_MAX);

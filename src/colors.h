@@ -24,6 +24,11 @@ Rgb hsvToRgb(Hsv c);
 // typical for WS2811: linear steps are huge and oversaturated at the bottom.
 Rgb gammaCorrect(Rgb c);
 
+// Linear master dimmer for the final color. Runs AFTER gammaCorrect on
+// purpose: dimming the HSV value before gamma raises the level to the
+// power 2.5 and collapses the lower half of the brightness range to black.
+Rgb dim(Rgb c, uint8_t level);
+
 // Christmas palette, violet excluded by construction.
 extern const Hsv PALETTE[];
 extern const int PALETTE_SIZE;

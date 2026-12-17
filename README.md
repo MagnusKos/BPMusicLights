@@ -80,23 +80,25 @@ Host-side checks for the color logic:
 The sketch talks at 115200 baud. Keys: `p` next pattern, `+`/`-`
 brightness, `g` gamma on/off, `o` color order, `k` 400/800 kHz, `?` help.
 
-Start with the `diag` pattern. It lights pixel 0 red, 1 green, 2 blue,
-3 white, 4 gray, all raw values. If pixel 0 is not red, the color order is
-wrong: press `o` until it is. Write the working order down, that is the
-fixed setting for this string.
+Bench-verified on this string: RGB color order, 400 kHz timing. Both are
+defaults in `config.h` now. If the string is ever rewired or replaced,
+re-check with `diag` and `k`.
 
-The `ramp` pattern shows a grayscale staircase from 0 to 255 across the
-string. Toggle `g` and compare: with gamma the low end looks smooth,
-without it the first bulbs jump from black to bright and the steps look
-uneven. That unevenness is the "some RGB values looked odd" effect: it is
-missing gamma, not broken pixels. The mid-bulb gray at ~128 is another
-giveaway, it should look noticeably darker than half brightness with
-gamma on.
+The `diag` and `ramp` patterns are raw on purpose, they ignore the
+brightness keys (and ramp responds to `g`). They are calibration
+references: diag shows fixed channel values, ramp shows the grayscale
+staircase 0 to 255. On ramp, toggle `g` and compare: with gamma the low
+end looks smooth, without it the first bulbs jump from black to bright.
+That unevenness is the "some RGB values looked odd" effect: it is missing
+gamma, not broken pixels.
 
-If colors flicker or land on wrong bulbs, the string is a 400 kHz variant:
-press `k` and see if it settles. If nothing lights at all, check the data
-wire is on the input end of the string (arrow on the pixel PCBs) and that
-the resistor is in line.
+Brightness is a linear dimmer applied to the final gamma-corrected
+color, so 40/255 really is about 16 percent of full and the whole range
+is usable. An earlier version scaled the HSV value before the gamma
+curve instead, which raised the level to the power 2.5: level 40 lit at
+1 percent, dim warm white collapsed to pure red from table rounding,
+and patterns went black below level 50. If that ever comes back, check
+the order of `gammaCorrect` and `dim` in `setPixel`.
 
 The color rules live in `config.h` as hue bands: 236 to 335 degrees is
 violet and purple, never shown, it jumps to dim blue or pink. 200 to 236
@@ -105,6 +107,10 @@ inside the allowed ranges, the `cycle` pattern shows the rule in motion.
 
 ## Status
 
-Stage 1 runs on the board. Bench tuning of the real string is pending
-(wire the string, run diag and ramp, settle the color order and speed).
-Then Bluetooth.
+Stage 1 is done. Bench-verified on the real string: RGB order, 400 kHz
+(both speeds decode, 400 kept for timing margin), clean PSU cycling, no
+failures in a one-hour soak, about 1.2 V drop along the string with no
+visible effect (accepted; if the tail ever glitches on bright bursts,
+inject 5V at the far end). The five black bulbs at the dark end of the
+ramp with gamma on are expected: at gamma 2.5 anything below 26/255 maps
+under one output step. Next: Bluetooth.

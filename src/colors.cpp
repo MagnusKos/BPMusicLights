@@ -54,6 +54,20 @@ Rgb gammaCorrect(Rgb c) {
     return {t[c.r], t[c.g], t[c.b]};
 }
 
+Rgb dim(Rgb c, uint8_t level) {
+    // Master brightness on the gamma-corrected color, kept after gamma on
+    // purpose. In the value domain the dimming went through the power-2.5
+    // curve: level 40 showed as 1% of full output, and table rounding
+    // turned dim warm white into pure red (only the largest channel
+    // survived). Linear scaling here keeps channel ratios intact.
+    if (level == 255) return c;  // >>8 math alone tops out at 253
+    return {
+        (uint8_t)((uint16_t)c.r * level >> 8),
+        (uint8_t)((uint16_t)c.g * level >> 8),
+        (uint8_t)((uint16_t)c.b * level >> 8),
+    };
+}
+
 const Hsv PALETTE[] = {
     {35, 60, 255},    // warm white
     {0, 255, 255},    // red

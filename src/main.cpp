@@ -40,10 +40,9 @@ static void printHelp() {
 }
 
 static void setPixel(int i, Hsv c) {
-    c = sanitize(c);
-    c.v = (uint8_t)((uint16_t)c.v * brightness >> 8);
-    Rgb rgb = hsvToRgb(c);
+    Rgb rgb = hsvToRgb(sanitize(c));
     if (gammaOn) rgb = gammaCorrect(rgb);
+    rgb = dim(rgb, brightness);  // after gamma: linear master fader
     strip->setPixelColor(i, rgb.r, rgb.g, rgb.b);
 }
 
@@ -126,6 +125,9 @@ static void selectPattern(int p) {
         for (auto& c : px) c = {0, 0, 0};
     }
     printState();
+    if (pattern == P_RAMP) {
+        Serial.println("RAMP: raw grayscale, ignores brightness; 'g' toggles gamma.");
+    }
     if (pattern == P_DIAG) {
         Serial.println("DIAG: p0=RED p1=GREEN p2=BLUE p3=WHITE p4=GRAY (raw).");
         Serial.println("If p0 is not red, press 'o' until it is.");
@@ -137,11 +139,11 @@ static void handleSerial() {
         switch (Serial.read()) {
             case 'p': case ' ': selectPattern((pattern + 1) % P_COUNT); break;
             case '+':
-                if (brightness <= 240 - 16) brightness += 16;
+                brightness = (brightness > 255 - 16) ? 255 : brightness + 16;
                 printState();
                 break;
             case '-':
-                if (brightness >= 16) brightness -= 16;
+                brightness = (brightness >= 16) ? brightness - 16 : 0;
                 printState();
                 break;
             case 'g': gammaOn = !gammaOn; printState(); break;
