@@ -14,6 +14,21 @@
 enum Pattern { P_DIAG, P_RAMP, P_STATIC, P_TWINKLE, P_CHASE, P_CYCLE, P_COUNT };
 const char* const PATTERN_NAMES[P_COUNT] = {"diag", "ramp", "static", "twinkle", "chase", "cycle"};
 
+// Audio patterns: active while a phone is connected and audio flows.
+// Separate set from the disconnected patterns; 'p' cycles whichever
+// set is currently live.
+enum AudioPattern { AP_GLOW, AP_BRIGHT, AP_COLOR, AP_WAVES, AP_STRIPES, AP_COUNT };
+const char* const AUDIO_PATTERN_NAMES[AP_COUNT] = {"glow", "bright", "color", "waves", "stripes"};
+static int audioPattern = AP_GLOW;
+
+// Waves pattern state: current palette color and last step time.
+static int waveIdx = 0;
+static uint32_t lastWaveMs = 0;
+
+// Stripes pattern state: rotation offset and last step time.
+static int stripeOffset = 0;
+static uint32_t lastShiftMs = 0;
+
 static Adafruit_NeoPixel* strip = nullptr;
 static int pattern = P_STATIC;
 static uint8_t brightness = DEFAULT_BRIGHTNESS;
@@ -78,8 +93,9 @@ static void rebuildStrip() {
 }
 
 static void printState() {
-    Serial.printf("pattern=%s bt=%s xmas=%s order=%s speed=%skHz gamma=%s brightness=%d/255\n",
-                  PATTERN_NAMES[pattern], a2dp.is_connected() ? "on" : "off",
+    Serial.printf("pattern=%s audio=%s bt=%s xmas=%s order=%s speed=%skHz gamma=%s brightness=%d/255\n",
+                  PATTERN_NAMES[pattern], AUDIO_PATTERN_NAMES[audioPattern],
+                  a2dp.is_connected() ? "on" : "off",
                   xmasPalette() ? "on" : "off", ORDER_NAMES[orderIdx],
                   khz400 ? "400" : "800", gammaOn ? "on" : "off", brightness);
 }
@@ -193,19 +209,61 @@ static void renderCycle(uint32_t now) {
 
 // --- connected state ---
 
-// Warm white at a perceptual level. levelColor() converts at full
-// intensity and dims after gamma: encoding the level in the HSV value
-// re-created the red-collapse bug (standby showed pure red).
-static void renderConnected(uint8_t level) {
-    Rgb rgb = levelColor(STANDBY_COLOR, level, brightness, gammaOn);
+// One color across the strip at a perceptual level.
+static void renderSolid(Hsv color, uint8_t level) {
+    Rgb rgb = levelColor(color, level, brightness, gammaOn);
     for (int i = 0; i < LED_COUNT; i++) strip->setPixelColor(i, rgb.r, rgb.g, rgb.b);
 }
 
-static void renderStandby() { renderConnected(STANDBY_LEVEL); }
+static void renderStandby() { renderSolid(STANDBY_COLOR, STANDBY_LEVEL); }
 
+// Audio pattern: combined amplitude effect. Hue follows the envelope
+// (green at quiet -> gold -> red at loudest), brightness follows it too
+// through the squared contrast curve.
 static void renderGlow() {
-    // squared contrast: beats pop, quiet passages stay near standby
-    renderConnected(glowLevel(audioLevel, STANDBY_LEVEL));
+    const uint8_t env = audioLevel;
+    Hsv c;
+    c.h = glowHue(env);
+    c.s = GLOW_SAT;
+    c.v = 255;
+    renderSolid(c, glowLevel(env, STANDBY_LEVEL));
+}
+
+// Audio pattern: brightness only, fixed amber (the classic glow).
+static void renderBright() {
+    renderSolid(STANDBY_COLOR, glowLevel(audioLevel, STANDBY_LEVEL));
+}
+
+// Audio pattern: hue only, fixed level ("just color").
+static void renderColorOnly() {
+    Hsv c;
+    c.h = glowHue(audioLevel);
+    c.s = GLOW_SAT;
+    c.v = 255;
+    renderSolid(c, COLOR_LEVEL);
+}
+
+// Audio pattern: a static color that steps to the next palette entry
+// on each loud wave.
+static void renderWaves(uint32_t now) {
+    if (waveFired(audioLevel, now, lastWaveMs, WAVES_TRIGGER, WAVES_COOLDOWN_MS)) {
+        waveIdx = (waveIdx + 1) % activePaletteSize();
+    }
+    renderSolid(activePalette()[waveIdx], WAVES_LEVEL);
+}
+
+// Audio pattern: the strip striped in palette colors (123123...),
+// loud waves rotate the whole stripe pattern (231231...).
+static void renderStripes(uint32_t now) {
+    const Hsv* pal = activePalette();
+    const int n = activePaletteSize();
+    if (waveFired(audioLevel, now, lastShiftMs, STRIPE_TRIGGER, STRIPE_COOLDOWN_MS)) {
+        stripeOffset = (stripeOffset + 1) % n;
+    }
+    for (int i = 0; i < LED_COUNT; i++) {
+        Rgb rgb = levelColor(pal[(i + stripeOffset) % n], STRIPE_LEVEL, brightness, gammaOn);
+        strip->setPixelColor(i, rgb.r, rgb.g, rgb.b);
+    }
 }
 
 // --- control ---
@@ -225,10 +283,21 @@ static void selectPattern(int p) {
     }
 }
 
+static void selectAudioPattern(int p) {
+    audioPattern = p;
+    printState();
+}
+
 static void handleSerial() {
     while (Serial.available()) {
         switch (Serial.read()) {
-            case 'p': case ' ': selectPattern((pattern + 1) % P_COUNT); break;
+            case 'p': case ' ':
+                // 'p' cycles the pattern set of the active mode
+                if (a2dp.is_connected())
+                    selectAudioPattern((audioPattern + 1) % AP_COUNT);
+                else
+                    selectPattern((pattern + 1) % P_COUNT);
+                break;
             case '+':
                 brightness = (brightness > 255 - 16) ? 255 : brightness + 16;
                 printState();
@@ -257,6 +326,14 @@ static void handleSerial() {
     }
 }
 
+static int patternFromName(const char* name, const char* const* names, int count, int fallback) {
+    for (int i = 0; i < count; i++) {
+        if (strcmp(name, names[i]) == 0) return i;
+    }
+    Serial.printf("unknown pattern name '%s', using %s\n", name, names[fallback]);
+    return fallback;
+}
+
 void setup() {
     Serial.begin(115200);
     delay(300);
@@ -266,7 +343,10 @@ void setup() {
     Serial.println("BPMusicLights stage 2: bluetooth");
     Serial.printf("pair with: %s\n", BT_NAME);
     printHelp();
-    selectPattern(P_STATIC);
+    pattern = patternFromName(DEFAULT_PATTERN, PATTERN_NAMES, P_COUNT, P_STATIC);
+    audioPattern = patternFromName(DEFAULT_AUDIO_PATTERN, AUDIO_PATTERN_NAMES, AP_COUNT, AP_GLOW);
+    selectPattern(pattern);
+    selectAudioPattern(audioPattern);
     if (PAIRING_REQUIRE_CONFIRM) {
         a2dp.activate_pin_code(true);  // numeric comparison instead of just-works
         a2dp.set_on_pin_code_request(onPinCodeRequest);
@@ -290,8 +370,17 @@ void loop() {
     if (now - lastFrame >= FRAME_MS) {
         lastFrame = now;
         if (bt) {
-            if (now - lastAudioMs < AUDIO_TIMEOUT_MS) renderGlow();
-            else renderStandby();
+            if (now - lastAudioMs < AUDIO_TIMEOUT_MS) {
+                switch (audioPattern) {
+                    case AP_GLOW:   renderGlow();      break;
+                    case AP_BRIGHT: renderBright();    break;
+                    case AP_COLOR:  renderColorOnly(); break;
+                    case AP_WAVES:  renderWaves(now);  break;
+                    case AP_STRIPES: renderStripes(now); break;
+                }
+            } else {
+                renderStandby();
+            }
         } else {
             switch (pattern) {
                 case P_DIAG:    renderDiag();      break;

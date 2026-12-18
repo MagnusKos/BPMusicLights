@@ -147,6 +147,34 @@ int main() {
         prevGlow = l;
     }
 
+    // --- glow hue ramp: green (quiet) -> gold -> red (loud) ---
+    CHECK(glowHue(0) == GLOW_HUE_QUIET);   // silence: green end
+    CHECK(glowHue(255) <= 1);              // full blast: red (>>8 leaves <=1)
+    CHECK(glowHue(128) == 65);             // halfway: yellow
+    CHECK(glowHue(64) == 98);              // 130 - 130*64>>8
+    uint16_t prevHue = 999;
+    for (int e = 0; e <= 255; e += 8) {
+        const uint16_t h = glowHue((uint8_t)e);
+        CHECK(h <= prevHue);               // hue only falls as it gets louder
+        CHECK(h <= GLOW_HUE_QUIET);        // and never leaves the ramp
+        prevHue = h;
+    }
+
+    // --- waveFired: loud-wave trigger with cooldown ---
+    uint32_t wl = 0;
+    CHECK(waveFired(100, 1000, wl, 200, 350) == false);  // below trigger
+    CHECK(wl == 0);                                       // state untouched
+    CHECK(waveFired(200, 1000, wl, 200, 350) == true);    // at trigger, fires
+    CHECK(wl == 1000);
+    CHECK(waveFired(255, 1100, wl, 200, 350) == false);   // within cooldown
+    CHECK(wl == 1000);
+    CHECK(waveFired(255, 1349, wl, 200, 350) == false);   // 1 ms short
+    CHECK(waveFired(255, 1350, wl, 200, 350) == true);    // exactly cooldown
+    CHECK(wl == 1350);
+    CHECK(waveFired(0, 5000, wl, 200, 350) == false);     // silence never fires
+    CHECK(waveFired(199, 5000, wl, 200, 350) == false);   // one below trigger
+    CHECK(wl == 1350);                                    // still untouched
+
     // --- levelColor: intensity after gamma; dying pixels never turn pure red ---
     // Regression for the standby bug: warm white dimmed via Hsv v=45
     // came out of the gamma table as (3,2,2) and the master dimmer as

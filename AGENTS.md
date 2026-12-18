@@ -39,6 +39,21 @@ PSRAM, classic BT. Linux host.
   white, everything else projects into the arc and the palette drops
   its blue/pink entries. Twinkle/chase/static pick the palette via
   activePalette().
+- Architecture: two pattern sets. Classic patterns (P_* enum, main.cpp)
+  render when disconnected; audio patterns (AP_* enum: glow, bright,
+  color, waves, stripes) render when connected and PCM frames flow.
+  'p' cycles whichever set is active. All rendering goes through
+  levelColor()/renderSolid so the post-gamma intensity invariant holds.
+  The waves/stripes trigger logic is waveFired() in audio.cpp
+  (host-tested). PATTERNS.md is the canonical pattern catalog; keep it
+  in sync when adding patterns. Boot defaults are DEFAULT_PATTERN /
+  DEFAULT_AUDIO_PATTERN in config.h, matched by name at boot with a
+  fallback + warning.
+- Planned audio patterns (owner wants): beat detection (cheap band
+  filter + energy threshold, no FFT) and band-blinking (pixel groups per
+  frequency band, 3 Goertzel or IIR band-pass filters are enough, no
+  FFT/DCT needed). Full FFT (esp-dsp) only for spectrum visuals; flash
+  is at 84%, switch partition scheme when adding it.
 - Pairing: numeric comparison gated by 'y' (PAIRING_REQUIRE_CONFIRM in
   config.h). A fixed pairing code is impossible against modern phones
   (SSP codes are stack-generated); do not hunt for a fixed-PIN API, the

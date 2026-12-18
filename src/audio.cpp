@@ -40,3 +40,15 @@ uint8_t glowLevel(uint8_t env, uint8_t standby) {
     const uint8_t sq = (uint8_t)((uint16_t)env * env >> 8);  // contrast curve
     return (uint8_t)(standby + ((uint16_t)sq * (255 - standby) >> 8));
 }
+
+uint16_t glowHue(uint8_t env) {
+    return (uint16_t)(GLOW_HUE_QUIET - ((uint32_t)GLOW_HUE_QUIET * env >> 8));
+}
+
+bool waveFired(uint8_t env, uint32_t now, uint32_t& lastMs,
+               uint8_t trigger, uint16_t cooldownMs) {
+    if (env < trigger) return false;
+    if (now - lastMs < cooldownMs) return false;
+    lastMs = now;
+    return true;
+}

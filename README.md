@@ -146,20 +146,29 @@ The bond created before this feature stays valid: the gate only applies
 to new pairings. To try it, delete the device on the phone and pair
 again.
 
-While no phone is connected, the patterns run as before. On connect, the
-patterns yield: the strip goes to a dim amber standby, and while PCM
-frames actually arrive it follows the music. The glow has automatic
-gain: phone volume does not matter, any track with sustained energy
-above the floor blinks full, beats attack fast and fade slowly (the
-amber sweeps in brightness, it does not change hue). Paused
-music falls back to standby within a quarter second. Disconnect brings
-the patterns back. The serial state line shows `bt=on` or `bt=off`, and
-the `b` key prints the live Bluetooth stack status.
+While no phone is connected, the classic patterns run and `p` cycles
+them. When a phone connects, the strip goes to a dim amber standby, and
+while PCM frames arrive it switches to the audio patterns: a separate
+set, also cycled with `p` while connected. The state line shows both
+selections (`pattern=... audio=...`). The full catalog with every
+pattern's behavior and tuning knobs lives in `PATTERNS.md`; boot
+defaults (pattern of choice without any serial commands) are
+`DEFAULT_PATTERN` and `DEFAULT_AUDIO_PATTERN` in `config.h`.
+
+The envelope has automatic gain: phone volume does not matter, any
+track with sustained energy above the floor blinks full, beats attack
+instantly and fade slowly. Paused music falls back to the amber standby
+within a quarter second. The serial state line shows `bt=on` or
+`bt=off`, and the `b` key prints the live Bluetooth stack status.
 
 Glow tuning lives in `config.h`: `STANDBY_LEVEL` (silence brightness),
-`AGC_FLOOR` (quietest sustained energy that reads full-scale, raise it
-if too-quiet content still blinks), `AGC_PEAK_HALFLIFE_MS` (how fast the
-gain adapts down after loud passages).
+`AGC_FLOOR` (quietest sustained energy that reads full-scale),
+`AGC_PEAK_HALFLIFE_MS` (gain adaptation), `GLOW_HUE_QUIET` and
+`GLOW_SAT` (the color ramp), `COLOR_LEVEL`, and the waves/stripes
+knobs, all listed in `PATTERNS.md`. Planned audio
+patterns: beat detection via a cheap band filter, and band-blinking
+(pixel groups reacting to low/mid/high bands) via Goertzel filters,
+no FFT needed for either.
 
 Planned, deliberately not built yet: a triple-blue blink on pairing and
 triple-green on connection. Note that pairing only fires the first time

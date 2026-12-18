@@ -51,6 +51,29 @@ constexpr uint8_t AGC_FLOOR = 64;
 // AGC reference decay: the peak halves about every this many ms.
 constexpr uint16_t AGC_PEAK_HALFLIFE_MS = 800;
 
+// --- audio glow color ramp (combined hue + brightness) ---
+// Hue sweeps from green at quiet to red at loudest, through gold.
+// Brightness follows the same envelope via glowLevel().
+constexpr uint16_t GLOW_HUE_QUIET = 130;  // green end of the ramp
+constexpr uint8_t GLOW_SAT = 220;         // punchy but not neon
+constexpr uint8_t COLOR_LEVEL = 200;      // fixed level for the color-only glow
+
+// --- waves pattern: static color, stepped by loud waves ---
+constexpr uint8_t WAVES_TRIGGER = 200;      // envelope that counts as a wave
+constexpr uint16_t WAVES_COOLDOWN_MS = 350; // min time between color steps
+constexpr uint8_t WAVES_LEVEL = 220;        // display level of the static color
+
+// --- stripes pattern: palette stripes rotated by loud waves ---
+constexpr uint8_t STRIPE_TRIGGER = 160;      // envelope that rotates the stripes
+constexpr uint16_t STRIPE_COOLDOWN_MS = 250; // min time between rotations
+constexpr uint8_t STRIPE_LEVEL = 220;        // display level of the stripes
+
+// --- boot defaults: flash and go, no serial needed ---
+// Any name from PATTERNS.md. Unknown names fall back (static / glow)
+// with a warning on the console.
+constexpr const char* DEFAULT_PATTERN = "static";
+constexpr const char* DEFAULT_AUDIO_PATTERN = "glow";
+
 // --- pairing ---
 // A fixed, self-chosen pairing code is not possible against modern phones:
 // they always negotiate SSP, whose codes are stack-generated per pairing.
