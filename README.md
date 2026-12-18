@@ -115,6 +115,14 @@ violet and purple, never shown, it jumps to dim blue or pink. 200 to 236
 is blue, dimmed to about 60 percent. Christmas palette colors are chosen
 inside the allowed ranges, the `cycle` pattern shows the rule in motion.
 
+On top of that there is a stronger switch, the christmas palette
+(`XMAS_PALETTE_DEFAULT` in config.h, toggle live with `x`): only the
+red-orange-yellow-green arc plus warm white exists. Every hue above
+170 degrees projects into the arc (blue and violet land on the green or
+red edge), and the twinkle palette drops its ice-blue and pink entries.
+In cycle mode the sweep sticks to the arc instead of roaming the full
+wheel. This is the radical no-blue, no-violet guarantee.
+
 ## Bluetooth
 
 The device shows up in the phone's Bluetooth settings as `BPMusicLights`.

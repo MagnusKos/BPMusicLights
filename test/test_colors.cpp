@@ -17,6 +17,8 @@ static int failures = 0;
 static bool sameRgb(Rgb a, Rgb b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
 
 int main() {
+    setXmasPalette(false);  // classic policy for the assertions below
+
     // --- pure hues, exact region boundaries ---
     CHECK(sameRgb(hsvToRgb({0, 255, 255}), {255, 0, 0}));      // red
     CHECK(sameRgb(hsvToRgb({120, 255, 255}), {0, 255, 0}));    // green
@@ -132,6 +134,28 @@ int main() {
     CHECK(warmLow.g > 0 && warmLow.b > 0);
     Rgb goldLow = levelColor(PALETTE[3], 30, 255);
     CHECK(goldLow.g > 0 && goldLow.b >= 0 && goldLow.r > 0);
+
+    // --- xmas palette mode: only the red-orange-yellow-green arc ---
+    setXmasPalette(true);
+    for (int h = 0; h < 360; h++) {
+        Hsv out = sanitize({(uint16_t)h, 200, 200});
+        CHECK(out.h <= HUE_XMAS_MAX);  // every hue lands in the arc
+    }
+    CHECK(sanitize({171, 255, 255}).h == HUE_XMAS_MAX);  // just past green
+    CHECK(sanitize({260, 255, 255}).h == HUE_XMAS_MAX);  // blue -> green edge
+    CHECK(sanitize({210, 255, 255}).h == HUE_XMAS_MAX);  // blue -> green edge
+    CHECK(sanitize({261, 255, 255}).h == HUE_XMAS_MAX);  // 91 vs 99: still green side
+    CHECK(sanitize({300, 255, 255}).h == 0);             // 130 vs 60: red side
+    CHECK(sanitize({345, 255, 255}).h == 0);             // pink -> red
+    CHECK(sanitize({359, 255, 255}).h == 0);
+    CHECK(sanitize({100, 255, 255}).h == 100);            // green untouched
+    CHECK(sanitize({35, 60, 255}).h == 35);               // warm white untouched
+    for (int i = 0; i < PALETTE_XMAS_SIZE; i++) {
+        CHECK(PALETTE_XMAS[i].h <= HUE_XMAS_MAX);         // palette stays in arc
+    }
+    Rgb amberX = levelColor(STANDBY_COLOR, 45, 120);     // standby unaffected
+    CHECK(amberX.r > amberX.g && amberX.g > amberX.b && amberX.b > 0);
+    setXmasPalette(false);  // leave classic mode for future additions
 
     if (failures == 0) {
         printf("all checks passed\n");

@@ -33,6 +33,12 @@ PSRAM, classic BT. Linux host.
   bluedroid UNINITIALIZED, phones see nothing, no error output). Diagnose
   with the 'b' serial key. The stack is now confirmed: controller=started
   bluedroid=ENABLED, mac printed, ~124KB heap cost.
+- Color policy: violet band never shown, blue dimmed (config.h hue
+  bands). Xmas palette mode (config default ON, 'x' serial key,
+  setXmasPalette in colors.cpp) is stronger: only hues 0..170 plus warm
+  white, everything else projects into the arc and the palette drops
+  its blue/pink entries. Twinkle/chase/static pick the palette via
+  activePalette().
 - Pairing: numeric comparison gated by 'y' (PAIRING_REQUIRE_CONFIRM in
   config.h). A fixed pairing code is impossible against modern phones
   (SSP codes are stack-generated); do not hunt for a fixed-PIN API, the

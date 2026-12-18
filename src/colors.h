@@ -40,6 +40,14 @@ Rgb levelColor(Hsv base, uint8_t level, uint8_t master, bool gamma = true);
 // where the eye desaturates white-ish colors toward cold gray.
 extern const Hsv STANDBY_COLOR;
 
+// Christmas palette mode: when on, only the red-orange-yellow-green
+// arc exists; every other hue projects into it. Bench-toggleable at
+// runtime, default comes from config.h.
+bool xmasPalette();
+void setXmasPalette(bool on);
+
 // Christmas palette, violet excluded by construction.
 extern const Hsv PALETTE[];
 extern const int PALETTE_SIZE;
+extern const Hsv PALETTE_XMAS[];
+extern const int PALETTE_XMAS_SIZE;

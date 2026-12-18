@@ -2,7 +2,21 @@
 #include <cmath>
 #include "config.h"
 
+static bool xmasMode = XMAS_PALETTE_DEFAULT;
+
+bool xmasPalette() { return xmasMode; }
+
+void setXmasPalette(bool on) { xmasMode = on; }
+
 Hsv sanitize(Hsv c) {
+    if (xmasMode) {
+        // Christmas mode: only the red-orange-yellow-green arc exists.
+        // Out-of-arc hues project to the nearest edge (green or red).
+        if (c.h > HUE_XMAS_MAX) {
+            c.h = (c.h - HUE_XMAS_MAX < 360 - c.h) ? HUE_XMAS_MAX : 0;
+        }
+        return c;
+    }
     if (c.h >= HUE_VIOLET_MIN && c.h < HUE_VIOLET_MAX) {
         // Push out of the forbidden band to the nearest edge.
         c.h = (c.h - HUE_VIOLET_MIN < HUE_VIOLET_MAX - c.h)
@@ -85,3 +99,11 @@ const Hsv PALETTE[] = {
     {345, 110, 255},  // pink
 };
 const int PALETTE_SIZE = sizeof(PALETTE) / sizeof(PALETTE[0]);
+
+const Hsv PALETTE_XMAS[] = {
+    {35, 60, 255},    // warm white
+    {0, 255, 255},    // red
+    {130, 200, 255},  // green
+    {45, 150, 255},   // gold
+};
+const int PALETTE_XMAS_SIZE = sizeof(PALETTE_XMAS) / sizeof(PALETTE_XMAS[0]);

@@ -26,6 +26,8 @@ KEYS = {
     "k": "toggle 400/800 kHz",
     "b": "bluetooth stack status",
     "y": "accept pending pairing",
+    "x": "xmas palette on/off",
+    "h": "help from device",
     "?": "help from device",
 }
 
@@ -91,8 +93,8 @@ def main():
         key = line[:1]
         if not key:
             continue
-        if key in ("q", "x"):
-            break
+        if key == "q":
+            break  # x is the firmware's xmas key, only q quits
         if key not in KEYS:
             print(f"unknown key '{key}'")
             continue

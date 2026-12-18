@@ -23,6 +23,14 @@ constexpr uint16_t HUE_VIOLET_MAX = 335;   // above this is pink, allowed
 constexpr uint16_t HUE_BLUE_MIN = 200;
 constexpr uint8_t BLUE_DIM_NUM = 150;      // dim factor: 150/255 of value
 
+// --- christmas palette ---
+// true = only the red-orange-yellow-green arc (plus warm white): every
+// hue above HUE_XMAS_MAX projects into the arc, and the twinkle palette
+// drops its blue and pink entries. Radically no blue, no violet.
+// Toggle live with the 'x' serial key.
+constexpr bool XMAS_PALETTE_DEFAULT = true;
+constexpr uint16_t HUE_XMAS_MAX = 170;     // arc: red(0) -> gold -> green(170)
+
 constexpr uint8_t FRAME_MS = 20;           // ~50 fps
 
 // --- bluetooth (stage 2) ---

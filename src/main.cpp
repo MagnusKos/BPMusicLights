@@ -73,14 +73,14 @@ static void rebuildStrip() {
 }
 
 static void printState() {
-    Serial.printf("pattern=%s bt=%s order=%s speed=%skHz gamma=%s brightness=%d/255\n",
+    Serial.printf("pattern=%s bt=%s xmas=%s order=%s speed=%skHz gamma=%s brightness=%d/255\n",
                   PATTERN_NAMES[pattern], a2dp.is_connected() ? "on" : "off",
-                  ORDER_NAMES[orderIdx], khz400 ? "400" : "800",
-                  gammaOn ? "on" : "off", brightness);
+                  xmasPalette() ? "on" : "off", ORDER_NAMES[orderIdx],
+                  khz400 ? "400" : "800", gammaOn ? "on" : "off", brightness);
 }
 
 static void printHelp() {
-    Serial.println("keys: p next pattern | +/- brightness | g gamma | o color order | k 400/800kHz | b bt status | y accept pairing | ? help");
+    Serial.println("keys: p next pattern | +/- brightness | g gamma | o color order | k 400/800kHz | b bt status | y accept pairing | x xmas palette | ? help");
 }
 
 // Runtime Bluetooth diagnostics: the Arduino core compiles IDF logging
@@ -112,6 +112,14 @@ static void setPixelRaw(int i, uint8_t r, uint8_t g, uint8_t b) {
     strip->setPixelColor(i, r, g, b);
 }
 
+// Active palette: xmas mode drops the blue and pink entries.
+static const Hsv* activePalette() {
+    return xmasPalette() ? PALETTE_XMAS : PALETTE;
+}
+static int activePaletteSize() {
+    return xmasPalette() ? PALETTE_XMAS_SIZE : PALETTE_SIZE;
+}
+
 static void clearAll() {
     for (int i = 0; i < LED_COUNT; i++) setPixelRaw(i, 0, 0, 0);
 }
@@ -138,7 +146,7 @@ static void renderRamp() {
 }
 
 static void renderStatic() {
-    for (int i = 0; i < LED_COUNT; i++) setPixel(i, PALETTE[0]);
+    for (int i = 0; i < LED_COUNT; i++) setPixel(i, activePalette()[0]);
 }
 
 static void renderTwinkle() {
@@ -150,7 +158,7 @@ static void renderTwinkle() {
     }
     // a few relights per second on average
     if (random(100) < 30) {
-        px[random(LED_COUNT)] = {PALETTE[random(PALETTE_SIZE)],
+        px[random(LED_COUNT)] = {activePalette()[random(activePaletteSize())],
                                  (uint8_t)(140 + random(116))};
     }
 }
@@ -159,7 +167,7 @@ static void renderChase(uint32_t now) {
     clearAll();
     const int TAIL = 12;
     const int head = (int)(now / 70) % (LED_COUNT + TAIL);
-    Hsv c = PALETTE[(now / 3000) % PALETTE_SIZE];
+    Hsv c = activePalette()[(now / 3000) % activePaletteSize()];
     for (int t = 0; t < TAIL; t++) {
         const int idx = head - t;
         if (idx < 0 || idx >= LED_COUNT) continue;
@@ -227,6 +235,7 @@ static void handleSerial() {
             case 'o': orderIdx = (orderIdx + 1) % 6; rebuildStrip(); printState(); break;
             case 'k': khz400 = !khz400; rebuildStrip(); printState(); break;
             case 'b': printBTStatus(); break;
+            case 'x': setXmasPalette(!xmasPalette()); printState(); break;
             case 'y':
                 if (pairingPending) {
                     pairingPending = false;
