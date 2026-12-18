@@ -106,6 +106,47 @@ int main() {
     // odd byte length: whole samples only
     CHECK(pcmLevel((const uint8_t*)one, 7) == 255);
 
+    // --- glow envelope: AGC, attack/release ---
+    uint16_t gPeak = AGC_FLOOR;
+    uint8_t gEnv = 0;
+    // silence stays silent
+    for (int i = 0; i < 50; i++) glowEnvelope(0, 20, gPeak, gEnv);
+    CHECK(gEnv == 0);
+    CHECK(gPeak == AGC_FLOOR);  // never decays below the floor
+    // low phone volume still blinks full: sustained energy above the floor
+    gPeak = AGC_FLOOR; gEnv = 0;
+    for (int i = 0; i < 20; i++) glowEnvelope(70, 20, gPeak, gEnv);
+    CHECK(gEnv > 240);  // the "needed full phone volume" regression
+    // loud reaches full
+    gPeak = AGC_FLOOR; gEnv = 0;
+    for (int i = 0; i < 10; i++) glowEnvelope(255, 20, gPeak, gEnv);
+    CHECK(gEnv >= 250);
+    // attack is instant: one loud callback flashes to full
+    gPeak = AGC_FLOOR; gEnv = 0;
+    glowEnvelope(255, 20, gPeak, gEnv);
+    CHECK(gEnv == 255);
+    // release is slow: one quiet callback steps the envelope down only a little
+    const uint8_t before = gEnv;
+    glowEnvelope(10, 20, gPeak, gEnv);
+    CHECK(gEnv < before && gEnv > before - 20);
+    // sustained quiet content (below the floor) stays dim
+    gPeak = AGC_FLOOR; gEnv = 0;
+    for (int i = 0; i < 100; i++) glowEnvelope(20, 20, gPeak, gEnv);
+    CHECK(gEnv < 100);
+
+    // --- glow curve: squared contrast ---
+    CHECK(glowLevel(0, 30) == 30);            // silence = standby
+    CHECK(glowLevel(255, 30) == 255);         // full envelope = full glow
+    CHECK(glowLevel(128, 30) == 86);          // 30 + (64 * 225 >> 8)
+    CHECK(glowLevel(255, 0) == 255);
+    CHECK(glowLevel(64, 30) == 30 + (16 * 225 >> 8));  // 64^2>>8 = 16
+    int prevGlow = -1;
+    for (int e = 0; e <= 255; e += 8) {
+        const int l = glowLevel((uint8_t)e, 30);
+        CHECK(l >= prevGlow);  // monotonic
+        prevGlow = l;
+    }
+
     // --- levelColor: intensity after gamma; dying pixels never turn pure red ---
     // Regression for the standby bug: warm white dimmed via Hsv v=45
     // came out of the gamma table as (3,2,2) and the master dimmer as

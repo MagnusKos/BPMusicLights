@@ -59,8 +59,10 @@ Stages:
    audio + standby/glow work).
 3. Beat detection driving the patterns. NOT STARTED.
 
-Deferred queue, owner's order: glow tuning, connection blinks
-(triple-blue pairing / triple-green connection), stage 3.
+Deferred queue, owner's order: connection blinks (triple-blue pairing /
+triple-green connection), stage 3. Glow tuning implemented (AGC +
+attack/release envelope + squared contrast curve, all in src/audio.cpp
+with host tests); awaiting owner bench confirmation.
 
 ## Toolchain
 

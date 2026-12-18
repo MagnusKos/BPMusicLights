@@ -148,11 +148,18 @@ again.
 
 While no phone is connected, the patterns run as before. On connect, the
 patterns yield: the strip goes to a dim amber standby, and while PCM
-frames actually arrive it glows brighter with the frame energy (the
-amber sweeps up in brightness, it does not change hue). Paused
+frames actually arrive it follows the music. The glow has automatic
+gain: phone volume does not matter, any track with sustained energy
+above the floor blinks full, beats attack fast and fade slowly (the
+amber sweeps in brightness, it does not change hue). Paused
 music falls back to standby within a quarter second. Disconnect brings
 the patterns back. The serial state line shows `bt=on` or `bt=off`, and
 the `b` key prints the live Bluetooth stack status.
+
+Glow tuning lives in `config.h`: `STANDBY_LEVEL` (silence brightness),
+`AGC_FLOOR` (quietest sustained energy that reads full-scale, raise it
+if too-quiet content still blinks), `AGC_PEAK_HALFLIFE_MS` (how fast the
+gain adapts down after loud passages).
 
 Planned, deliberately not built yet: a triple-blue blink on pairing and
 triple-green on connection. Note that pairing only fires the first time

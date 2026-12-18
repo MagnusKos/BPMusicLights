@@ -55,13 +55,18 @@ static void onPinCodeRequest(int code) {
 
 // Written by the BT task, read by the render loop. Aligned byte writes
 // are atomic on the ESP32, no locking needed for this use.
-static volatile uint8_t audioLevel = 0;    // smoothed PCM energy, 0..255
+static volatile uint8_t audioLevel = 0;    // display envelope, 0..255
 static volatile uint32_t lastAudioMs = 0;  // last frame arrival time
+static uint16_t audioPeak = AGC_FLOOR;     // AGC reference (BT task only)
+static uint32_t lastAudioCb = 0;
 
 static void audioReader(const uint8_t* data, uint32_t len) {
     const uint8_t level = pcmLevel(data, len);
-    audioLevel = (uint8_t)(((uint8_t)audioLevel * 7 + level) / 8);  // EMA
-    lastAudioMs = millis();
+    const uint32_t now = millis();
+    uint32_t dt = now - lastAudioCb;
+    lastAudioCb = now;
+    audioLevel = glowEnvelope(level, dt, audioPeak, (uint8_t&)audioLevel);
+    lastAudioMs = now;
 }
 
 static void rebuildStrip() {
@@ -199,7 +204,8 @@ static void renderConnected(uint8_t level) {
 static void renderStandby() { renderConnected(STANDBY_LEVEL); }
 
 static void renderGlow() {
-    renderConnected(STANDBY_LEVEL + ((uint16_t)audioLevel * (255 - STANDBY_LEVEL) >> 8));
+    // squared contrast: beats pop, quiet passages stay near standby
+    renderConnected(glowLevel(audioLevel, STANDBY_LEVEL));
 }
 
 // --- control ---

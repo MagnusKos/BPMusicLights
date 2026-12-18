@@ -40,7 +40,16 @@ constexpr uint32_t AUDIO_TIMEOUT_MS = 250;  // no PCM frames this long -> standb
 // Warm-white standby level, applied AFTER gamma via levelColor().
 // This is not an HSV value: encoding it there re-created the red-collapse
 // bug (v=45 -> gamma table -> (3,2,2) -> dim -> pure red).
-constexpr uint8_t STANDBY_LEVEL = 45;
+// 30 after bench feedback: 45 read as too bright.
+constexpr uint8_t STANDBY_LEVEL = 30;
+
+// --- audio glow tuning ---
+// AGC_FLOOR: the quietest sustained audio energy that still reads as
+// full-scale (sustained content at/below this stays dim). Set so that
+// phone volume does not matter: any volume above the floor blinks full.
+constexpr uint8_t AGC_FLOOR = 64;
+// AGC reference decay: the peak halves about every this many ms.
+constexpr uint16_t AGC_PEAK_HALFLIFE_MS = 800;
 
 // --- pairing ---
 // A fixed, self-chosen pairing code is not possible against modern phones:
