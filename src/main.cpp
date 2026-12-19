@@ -17,8 +17,8 @@ const char* const PATTERN_NAMES[P_COUNT] = {"diag", "ramp", "cal", "static", "tw
 // Audio patterns: active while a phone is connected and audio flows.
 // Separate set from the disconnected patterns; 'p' cycles whichever
 // set is currently live.
-enum AudioPattern { AP_GLOW, AP_BRIGHT, AP_COLOR, AP_WAVES, AP_STRIPES, AP_COUNT };
-const char* const AUDIO_PATTERN_NAMES[AP_COUNT] = {"glow", "bright", "color", "waves", "stripes"};
+enum AudioPattern { AP_GLOW, AP_BRIGHT, AP_COLOR, AP_WAVES, AP_STRIPES, AP_BANDS, AP_COUNT };
+const char* const AUDIO_PATTERN_NAMES[AP_COUNT] = {"glow", "bright", "color", "waves", "stripes", "bands"};
 static int audioPattern = AP_GLOW;
 
 // Waves pattern state: current palette color and last step time.
@@ -63,6 +63,13 @@ bool btClassicInUse(void) { return true; }
 
 static BluetoothA2DPSink a2dp;
 
+// Frequency bands (IIR) for the bands pattern. State lives in the BT
+// task (bandsProcess runs in the reader callback); only the display
+// envelopes cross to the render loop.
+static BandFilter bandF[8];
+static BandState bandSt[3];
+static volatile uint8_t bandEnv[3] = {0, 0, 0};
+
 // Pairing gate (numeric comparison): set when a phone requests pairing,
 // cleared when the 'y' key accepts it.
 static volatile bool pairingPending = false;
@@ -86,6 +93,8 @@ static void audioReader(const uint8_t* data, uint32_t len) {
     uint32_t dt = now - lastAudioCb;
     lastAudioCb = now;
     audioLevel = glowEnvelope(level, dt, audioPeak, (uint8_t&)audioLevel);
+    bandsProcess((const int16_t*)data, len / 2, 2, dt, bandF, bandSt);  // left channel
+    for (int b = 0; b < 3; b++) bandEnv[b] = bandSt[b].env;
     lastAudioMs = now;
 }
 
@@ -293,6 +302,24 @@ static void renderStripes(uint32_t now) {
     }
 }
 
+// Audio pattern: three pixel groups, one per frequency band. Low is
+// red, mid gold (green in classic mode), high green (blue in classic).
+static const Hsv BAND_COLORS[2][3] = {
+    {{0, 255, 255}, {36, 150, 255}, {130, 200, 255}},   // xmas: red, gold, green
+    {{0, 255, 255}, {130, 200, 255}, {240, 255, 255}},  // classic: red, green, blue
+};
+
+static void renderBands() {
+    const int g1 = 17, g2 = 34;  // 17 / 17 / 16 pixels
+    const Hsv* cols = BAND_COLORS[xmasPalette() ? 0 : 1];
+    for (int i = 0; i < LED_COUNT; i++) {
+        const int b = i < g1 ? 0 : (i < g2 ? 1 : 2);
+        Rgb rgb = levelColor(cols[b], glowLevel(bandEnv[b], BAND_DARK),
+                             brightness, gammaOn);
+        strip->setPixelColor(i, rgb.r, rgb.g, rgb.b);
+    }
+}
+
 // --- control ---
 
 static void selectPattern(int p) {
@@ -415,6 +442,7 @@ void setup() {
         a2dp.activate_pin_code(true);  // numeric comparison instead of just-works
         a2dp.set_on_pin_code_request(onPinCodeRequest);
     }
+    bandsInit(bandF, 44100.0f);
     a2dp.set_stream_reader(audioReader, false);  // no I2S output, we consume PCM
     a2dp.start(BT_NAME);
     delay(2000);  // let the stack come up before asking it for status
@@ -441,6 +469,7 @@ void loop() {
                     case AP_COLOR:  renderColorOnly(); break;
                     case AP_WAVES:  renderWaves(now);  break;
                     case AP_STRIPES: renderStripes(now); break;
+                    case AP_BANDS:  renderBands();     break;
                 }
             } else {
                 renderStandby();

@@ -1,6 +1,7 @@
 // Host-side checks for the color pipeline. No framework on purpose:
 // g++ -std=c++17 -Wall -Wextra -Isrc src/colors.cpp test/test_colors.cpp
 #include <cstdio>
+#include <cmath>
 #include "colors.h"
 #include "config.h"
 #include "audio.h"
@@ -242,6 +243,60 @@ int main() {
     setCalibration(255, 255, 255);                       // restore identity
     Rgb back = levelColor({0, 0, 255}, 255, 255);
     CHECK(back.r == 255 && back.g == 255 && back.b == 255);
+
+    // --- band filters: synthetic tones land in their own band ---
+    BandFilter tbf[8];
+    BandState tbs[3] = {};
+    bandsInit(tbf, 44100.0f);
+    const float PI_ = 3.14159265f;
+    // feed `secs` of a pure tone, 128-sample frames like SBC, 3 ms apart
+    auto feed = [&](float freq, float secs, uint32_t stride) {
+        for (uint32_t t = 0; t < (uint32_t)(44100.0f * secs); t += 128) {
+            int16_t buf[256];
+            for (uint32_t i = 0; i < 128; i++) {
+                const int16_t v = (int16_t)(20000.0f * sinf(2.0f * PI_ * freq * (t + i) / 44100.0f));
+                buf[i * stride] = v;
+                if (stride == 2) buf[i * stride + 1] = 0;  // right channel silent
+            }
+            bandsProcess(buf, 128 * stride, stride, 3, tbf, tbs);
+        }
+    };
+    // 100 Hz tone: the low band fires, mid and high stay down
+    feed(100.0f, 0.5f, 1);
+    CHECK(tbs[0].env > 200);
+    CHECK(tbs[1].env < 60);
+    CHECK(tbs[2].env < 60);
+    // 1 kHz tone: the mid band takes over
+    feed(1000.0f, 0.5f, 1);
+    CHECK(tbs[1].env > 200);
+    CHECK(tbs[0].env < 100);  // decaying from before
+    CHECK(tbs[2].env < 60);
+    // 8 kHz tone: the high band
+    feed(8000.0f, 0.5f, 1);
+    CHECK(tbs[2].env > 200);
+    CHECK(tbs[1].env < 100);
+    // stereo stride: left channel carries a 60 Hz tone, right is silent
+    BandFilter sbf[8];
+    BandState sbs[3] = {};
+    bandsInit(sbf, 44100.0f);
+    for (uint32_t t = 0; t < 22050; t += 128) {
+        int16_t buf[256];
+        for (uint32_t i = 0; i < 128; i++) {
+            buf[2 * i] = (int16_t)(20000.0f * sinf(2.0f * PI_ * 60.0f * (t + i) / 44100.0f));
+            buf[2 * i + 1] = 0;
+        }
+        bandsProcess(buf, 256, 2, 3, sbf, sbs);
+    }
+    CHECK(sbs[0].env > 200);
+    CHECK(sbs[1].env < 60);
+    CHECK(sbs[2].env < 60);
+    // edge: empty block does nothing (no division by zero)
+    bandsProcess(nullptr, 0, 2, 3, sbf, sbs);
+    CHECK(sbs[0].env > 200);  // untouched
+    // silence decays everything
+    int16_t szeros[128] = {0};
+    for (int i = 0; i < 400; i++) bandsProcess(szeros, 128, 1, 3, sbf, sbs);
+    CHECK(sbs[0].env < 60);
 
     // --- calibratedColor: raw channel colors through gamma/dim/cal ---
     Rgb cr = calibratedColor({255, 0, 0}, 255, true);

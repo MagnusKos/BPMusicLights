@@ -49,7 +49,7 @@ constexpr uint8_t STANDBY_LEVEL = 30;
 // then bake the values that looked right here. 255 = unchanged.
 constexpr uint8_t CAL_R = 255;
 constexpr uint8_t CAL_G = 200;
-constexpr uint8_t CAL_B = 100;
+constexpr uint8_t CAL_B = 150;
 
 // --- audio glow tuning ---
 // AGC_FLOOR: the quietest sustained audio energy that still reads as
@@ -65,6 +65,17 @@ constexpr uint16_t AGC_PEAK_HALFLIFE_MS = 800;
 constexpr uint16_t GLOW_HUE_QUIET = 130;  // green end of the ramp
 constexpr uint8_t GLOW_SAT = 220;         // punchy but not neon
 constexpr uint8_t COLOR_LEVEL = 180;      // fixed level for the color-only glow
+
+// --- bands pattern ---
+// Higher than the glow's AGC_FLOOR on purpose: out-of-band filter
+// leakage must normalize to standby-dim, never to a visible glow.
+constexpr uint8_t BAND_AGC_FLOOR = 96;
+// Musical envelope, in milliseconds (the count-based glow envelope
+// read as an old light bulb with jumping voltage here):
+constexpr uint16_t BAND_ATTACK_MS = 80;          // swell time of a band hit
+constexpr uint16_t BAND_RELEASE_MS = 150;        // fade time after the hit
+constexpr uint16_t BAND_AGC_HALFLIFE_MS = 4000;  // slow AGC: phrases keep dynamics
+constexpr uint8_t BAND_DARK = 4;                 // level of a silent band group
 
 // --- waves pattern: static color, stepped by loud waves ---
 constexpr uint8_t WAVES_TRIGGER = 200;      // envelope that counts as a wave

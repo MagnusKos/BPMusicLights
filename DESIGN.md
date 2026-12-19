@@ -91,6 +91,47 @@ quiet, to red at full blast) and to level (a squared contrast curve,
 so beats pop). Waves and stripes step on envelope triggers
 (`waveFired`, one trigger and cooldown per pattern).
 
+## The agony of choice: IIR, Goertzel or FFT
+
+For splitting audio into a few fixed bands, three tools compete:
+
+- IIR biquads (the choice): eight cascaded second-order filters,
+  about 1 KB of code, no tables, no library, roughly 1 percent CPU,
+  processing per sample in the audio callback, no block buffering.
+  Wide bands come naturally, but steep skirts need cascading: the
+  mid band carries four stages (two highpass, two lowpass) after a
+  single highpass let the bass leak in at 82/255, caught by the tone
+  tests. Per-band AGC uses a higher floor (`BAND_AGC_FLOOR`) than
+  the glow's, so residual filter leakage normalizes to dim, never
+  to a visible glow.
+- Goertzel: one filter is one DFT bin, about 43 Hz wide for a
+  1024-sample block at 44.1 kHz. Cheap per bin, but bandwidth costs
+  linearly: a treble band of 3..12 kHz is ~200 bins, the FFT rebuilt
+  badly. The right tool for single-frequency probes (DTMF), not for
+  wide bands.
+- FFT (esp-dsp or arduinoFFT): the whole spectrum for about 20..50
+  KB of flash and ~5 percent CPU, block-based with block latency.
+  Earns the cost only in a real spectrum visualizer with many bands;
+  that pattern is also the trigger to switch the partition scheme
+  (the app partition runs at about 85 percent).
+
+The bands pattern needs three wide, fixed bands, so IIR won. The
+proof is executable: test_colors.cpp feeds 100 Hz, 1 kHz and 8 kHz
+tones through the real filters and each lights exactly its own
+group; a wider sweep from 40 Hz to 16 kHz confirms the routing and
+the crossover blending.
+
+The band envelope is deliberately different from the glow's: the
+glow's instant attack read as an old light bulb with jumping voltage
+on per-band content (every note attack strobes its group). Bands use
+a time-based musical envelope instead: attack and release in
+milliseconds (BAND_ATTACK_MS / BAND_RELEASE_MS, independent of the
+callback rate), a near-black floor (BAND_DARK) for real dark-to-full
+contrast, and a slow AGC (BAND_AGC_HALFLIFE_MS in seconds) so only
+phone volume and track level equalize while verses stay dimmer than
+choruses. Verified by simulation: 120 bpm kick bursts render 195/255
+on the hit and 15/255 in the gap, with verse/chorus dynamics kept.
+
 ## Bluetooth internals
 
 - A2DP sink via ESP32-A2DP, pinned v1.8.12 by git tag (the library is

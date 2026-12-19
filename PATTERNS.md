@@ -59,10 +59,19 @@ to the classic pattern.
 - `stripes`: the strip striped in palette colors (123123...); each
   loud wave rotates the whole stripe pattern (231231...). Knobs:
   `STRIPE_TRIGGER`, `STRIPE_COOLDOWN_MS`, `STRIPE_LEVEL`.
+- `bands`: three pixel groups, one per frequency band: low below
+  250 Hz, mid 250..2000, high above. Each group's brightness follows
+  its own band's envelope: kicks pound the low group, vocals breathe
+  the mid, hats sparkle the high. Colors: red, gold, green in xmas
+  mode; red, green, blue in classic. Knobs: `BAND_ATTACK_MS` (swell
+  time of a hit), `BAND_RELEASE_MS` (fade after),
+  `BAND_AGC_HALFLIFE_MS` (how fast levels equalize; slow keeps verse
+  dimmer than chorus), `BAND_AGC_FLOOR` and `BAND_DARK` (how dark a
+  silent group goes). The filters and the IIR-vs-FFT story: DESIGN.md.
 
 The waves and stripes colors come from the active palette: red, green
 and amber gold in xmas mode; warm white, red, green, amber gold, ice
 blue and pink in classic mode.
 
-Planned: beat detection (cheap band filter, no FFT) and band-blinking
-(pixel groups per frequency band, Goertzel filters are enough).
+Planned: beat detection (cheap band filter, no FFT). The
+band-splitting itself is done (the `bands` pattern, IIR biquads).

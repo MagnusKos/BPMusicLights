@@ -49,11 +49,12 @@ PSRAM, classic BT. Linux host.
   in sync when adding patterns. Boot defaults are DEFAULT_PATTERN /
   DEFAULT_AUDIO_PATTERN in config.h, matched by name at boot with a
   fallback + warning.
-- Planned audio patterns (owner wants): beat detection (cheap band
-  filter + energy threshold, no FFT) and band-blinking (pixel groups per
-  frequency band, 3 Goertzel or IIR band-pass filters are enough, no
-  FFT/DCT needed). Full FFT (esp-dsp) only for spectrum visuals; flash
-  is at 84%, switch partition scheme when adding it.
+- Planned audio patterns (owner wants): beat detection (cheap IIR band
+  filter + energy threshold; band-splitting itself is DONE: the bands
+  pattern, 8 IIR biquads in audio.cpp, host-tested with tones, see the
+  DESIGN.md agony-of-choice note for why no FFT/Goertzel). Full FFT
+  (esp-dsp) only for spectrum visuals; flash is at ~85%, switch the
+  partition scheme when adding it.
 - Pairing: numeric comparison gated by 'y' (PAIRING_REQUIRE_CONFIRM in
   config.h). A fixed pairing code is impossible against modern phones
   (SSP codes are stack-generated); do not hunt for a fixed-PIN API, the
