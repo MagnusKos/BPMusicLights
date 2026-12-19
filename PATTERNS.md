@@ -11,47 +11,24 @@ freshly flashed device starts in the pattern of choice with no serial
 commands needed. Unknown names fall back to `static` and `glow` with a
 warning on the console.
 
-Common keys (both modes): `p` next pattern, `+`/`-` brightness, `g`
-gamma, `x` xmas palette, `o` color order, `k` 400/800 kHz, `b` bluetooth
-status, `y` accept pairing, `c` calibration channel, `?` help. Every
-pattern renders through the same post-gamma dimming, so all of them obey
-the master brightness and none of them collapses to red at low levels.
-
-## Channel calibration
-
-Discrete-RGB pixel strings usually run their green and blue dies 2-3x
-hotter than red at the same current, which washes amber into white. The
-firmware applies a per-channel linear gain at the very end of the color
-pipeline (linear, because die efficiency is a linear scale: a 2x hotter
-die needs gain ~188 in this perceptual domain, not 128).
-
-To tune: switch to the `cal` pattern, press `c` repeatedly to cycle the
-selected channel (none -> R -> G -> B -> none), and while a channel is
-selected `+`/`-` adjust its gain in steps of 16 instead of brightness.
-
-The target is the WHITE segment: tune G until it has no green tint, B
-until it has no blue tint. Do NOT try to equalize the brightness of the
-R, G and B segments: a correct display shows pure green ~3.4x brighter
-than pure red by design (sRGB encodes the eye's spectral sensitivity),
-so equalizing them over-dims green and blue.
-
-When the white looks neutral, note the three values and bake them into
-`CAL_R` / `CAL_G` / `CAL_B` in `config.h`, otherwise the tuning is lost
-at reboot. The diag and ramp patterns stay uncalibrated on purpose:
-they show what the strip is actually being sent.
+Every pattern renders through the same post-gamma dimming: all of them
+obey the master brightness (`DEFAULT_BRIGHTNESS`, the `+`/`-` keys)
+and each has its own `*_LEVEL` intensity. How levels, brightness and
+calibration compose, and the rendering invariants, live in DESIGN.md.
 
 ## Classic patterns (no connection)
 
 - `diag`: raw channel test. p0 red, p1 green, p2 blue, p3 white, p4
-  gray, the rest off. Calibration only, ignores brightness, gamma and
-  channel calibration. If p0 is not red the color order is wrong, press
-  `o` until it is.
-- `ramp`: grayscale staircase 0..255 across the strip, calibration for
-  gamma (`g` toggles). The five black bulbs at the dark end with gamma
-  on are expected: anything below 26/255 maps under one output step.
+  gray, the rest off. Raw on purpose: no brightness, no gamma, no
+  calibration. If p0 is not red the color order is wrong, press `o`
+  until it is.
+- `ramp`: grayscale staircase 0..255 across the strip, eyeball gamma
+  with `g`. The five black bulbs at the dark end with gamma on are
+  expected, see DESIGN.md. Raw like diag.
 - `cal`: calibration screen. Four segments, red, green, blue, white,
   through the calibrated pipeline (unlike diag). Tune the channel
-  gains here, see the calibration section below.
+  gains here: `c` picks a channel, `+`/`-` adjust it, the target is a
+  neutral white segment. The full method and the math: DESIGN.md.
 - `static`: the whole strip in one color, warm white in classic mode,
   red in xmas mode (the first palette entry of the active mode).
 - `twinkle`: random bulbs light up in palette colors and fade out.

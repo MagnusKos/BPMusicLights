@@ -1,0 +1,145 @@
+# Design notes
+
+The why behind the firmware: the color pipeline, the calibration
+method, the Bluetooth bring-up, the bench facts and the toolchain.
+PATTERNS.md has the pattern catalog, README has the quick start.
+
+## Color pipeline
+
+Colors are expressed in HSV, converted at FULL intensity,
+gamma-corrected, then dimmed. The invariant, learned three times:
+
+    the gamma table only ever sees full-intensity colors; all
+    intensity variation is linear dimming after it (levelColor/dim)
+
+Encoding intensity in the HSV value sends it through the power-2.5
+curve and the table's floor, which kills the smaller channels first.
+The three incidents: master brightness below level 50 went black; the
+connected standby came out pure red; dying twinkle pixels flashed red
+on their last visible step.
+
+Gamma (about 2.5) exists because linear PWM steps look huge and
+uneven at the low end: the "some RGB values looked odd" effect was
+missing gamma, not broken pixels. On the ramp pattern the bottom five
+bulbs are black with gamma on: anything below 26/255 maps under one
+output step. The standby color is amber rather than white because a
+white-ish color at standby brightness reads cold to the eye (mesopic
+desaturation).
+
+## Levels and brightness
+
+All integer math: final output = 255 * level / 256 * master / 256.
+The master (`DEFAULT_BRIGHTNESS`, the `+`/`-` keys, resets at
+reboot) scales every calibrated pattern; the `*_LEVEL` constants set
+each pattern's intensity relative to the others. A pattern at level
+180 under master 120 renders 83 out of 255. The diag and ramp
+patterns ignore the master. `STANDBY_LEVEL` does two jobs: the
+paused-connected standby and the glow ramp's silence floor.
+
+## Channel calibration
+
+Discrete-RGB pixel strings usually run their green and blue dies 2-3x
+hotter than red at the same current, which washes amber into white.
+The firmware applies a per-channel linear gain at the very end of the
+color pipeline. Linear, because die efficiency is a linear scale and
+PWM duty is exactly linear. Per-channel gamma would be the wrong
+tool: it would make channel ratios drift with intensity, which is the
+red-collapse bug from the color pipeline section, reborn as a
+feature. In this perceptual domain a 2x hotter die needs a gain of
+about 188, not 128: halving the duty means multiplying the perceptual
+value by 0.5^(1/2.2).
+
+To tune: switch to the `cal` pattern, press `c` repeatedly to cycle
+the selected channel (none -> R -> G -> B -> none), and while a
+channel is selected `+`/`-` adjust its gain in steps of 16 instead of
+brightness.
+
+The target is the WHITE segment: tune G until it has no green tint,
+B until it has no blue tint. Do NOT try to equalize the brightness of
+the R, G and B segments: a correct display shows pure green ~3.4x
+brighter than pure red by design (sRGB encodes the eye's spectral
+sensitivity), so equalizing them over-dims green and blue.
+
+When the white looks neutral, note the three values and bake them
+into `CAL_R` / `CAL_G` / `CAL_B` in `config.h`, otherwise the tuning
+is lost at reboot. Expect maximum brightness to drop a little: a hot
+channel's gain caps its ceiling, and a dim channel cannot be boosted
+past full duty. The diag and ramp patterns stay uncalibrated on
+purpose: they show what the strip is actually being sent.
+
+## Color policy
+
+Two layers. Baseline: hues 236 to 335 degrees
+(`HUE_VIOLET_MIN`/`HUE_VIOLET_MAX`, violet and purple) are never shown,
+they project to the nearest band edge; hues 200 to 236 (`HUE_BLUE_MIN`
+to the violet band, blue) are dimmed to about 60 percent
+(`BLUE_DIM_NUM`). The stronger switch is the christmas palette
+(`XMAS_PALETTE_DEFAULT`, the `x` key): only hues 0 to 170
+(`HUE_XMAS_MAX`) exist, everything above projects into the arc, and
+the xmas palette itself is red, green and amber gold. The cycle
+pattern shows the policy in motion.
+
+## Audio envelope
+
+The A2DP stream reader computes per-frame energy (`pcmLevel`), feeds
+an AGC peak follower (rises instantly, halves in about
+`AGC_PEAK_HALFLIFE_MS`, never below `AGC_FLOOR`) and an asymmetric
+envelope (instant attack, slow release). Phone volume does not
+matter: any track with sustained energy above the floor reaches full
+scale. The glow maps the envelope to hue (`GLOW_HUE_QUIET`, green at
+quiet, to red at full blast) and to level (a squared contrast curve,
+so beats pop). Waves and stripes step on envelope triggers
+(`waveFired`, one trigger and cooldown per pattern).
+
+## Bluetooth internals
+
+- A2DP sink via ESP32-A2DP, pinned v1.8.12 by git tag (the library is
+  not in the PlatformIO registry mirror, GitHub is the source). It
+  builds clean against Arduino core 4.4 / IDF 6.1.
+- CRITICAL: Arduino core 4.4's initArduino() frees Classic Bluetooth
+  memory at boot unless `btClassicInUse()` returns true. main.cpp
+  overrides it. Without that override the sink starts silently dead:
+  controller stopped, bluedroid UNINITIALIZED, nothing discoverable,
+  no errors anywhere. Diagnose with the `b` key.
+- A fixed pairing code is impossible against modern phones: they
+  always negotiate SSP, whose codes are stack-generated per pairing,
+  and the IDF 6.1 header offers fixed pins only for legacy pairing,
+  which phones never negotiate. The gate is numeric comparison: the
+  phone shows a random 6-digit code, the same code prints on the
+  serial console, and pairing completes only after the `y` key
+  (`PAIRING_REQUIRE_CONFIRM`; set it false for plain just-works).
+  The bond persists across power loss (NVS link key). To re-trigger
+  pairing, delete the device on the phone.
+- Planned, deliberately not built yet: a triple-blue blink on
+  pairing and triple-green on connection. Pairing only fires the
+  first time (or after unpairing); later connects are connections
+  only.
+
+## Bench facts (this string)
+
+- RGB color order, decodes both 400 and 800 kHz. 400 is the default,
+  kept for timing margin on the below-spec 3.3V data signal. Re-check
+  with `diag` and the `k` key if the wiring ever changes.
+- About 1.2 V drop along the string, no visible effect, owner
+  accepted it. If tail pixels ever glitch at bright peaks, inject 5V
+  at the far end.
+- Clean PSU cycling, one-hour soak without failures.
+- 3.3V data into 5V pixels is below the datasheet threshold but works
+  in practice; a 74AHCT125 level shifter is the fix if it ever
+  doesn't.
+- Keep the pixel wiring away from the board antenna: WS281x data
+  lines radiate noise into the 2.4GHz band, where the Bluetooth
+  lives.
+- Power budget: 50 pixels at full white draw about 3 A (roughly
+  60 mA per pixel).
+
+## Toolchain notes
+
+PlatformIO Core 6.2.0, user-local install (`~/.platformio/penv/bin`,
+PATH line in `~/.bashrc`; the installer never touches shell config).
+Versions pinned in `platformio.ini` after verified builds:
+espressif32@9.0.0, Arduino framework 4.4.0, Adafruit
+NeoPixel@1.16.0, ESP32-A2DP v1.8.12. Flash usage is about 84% of the
+default app partition; if stage 3 needs room, switch to a larger
+partition scheme rather than trimming code. The first build downloads
+the toolchain and takes about 12 minutes.

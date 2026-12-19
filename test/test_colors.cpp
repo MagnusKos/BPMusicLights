@@ -17,7 +17,8 @@ static int failures = 0;
 static bool sameRgb(Rgb a, Rgb b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
 
 int main() {
-    setXmasPalette(false);  // classic policy for the assertions below
+    setXmasPalette(false);      // classic policy for the assertions below
+    setCalibration(255, 255, 255);  // identity gains, independent of config
 
     // --- pure hues, exact region boundaries ---
     CHECK(sameRgb(hsvToRgb({0, 255, 255}), {255, 0, 0}));      // red
