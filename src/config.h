@@ -24,10 +24,10 @@ constexpr uint16_t HUE_BLUE_MIN = 200;
 constexpr uint8_t BLUE_DIM_NUM = 150;      // dim factor: 150/255 of value
 
 // --- christmas palette ---
-// true = only the red-orange-yellow-green arc (plus warm white): every
-// hue above HUE_XMAS_MAX projects into the arc, and the twinkle palette
-// drops its blue and pink entries. Radically no blue, no violet.
-// Toggle live with the 'x' serial key.
+// true = only the red-orange-yellow-green arc exists: every hue above
+// HUE_XMAS_MAX projects into the arc, and the xmas palette is red,
+// green and amber gold (no white). The standby amber is a separate
+// constant and stays. Toggle live with the 'x' serial key.
 constexpr bool XMAS_PALETTE_DEFAULT = true;
 constexpr uint16_t HUE_XMAS_MAX = 170;     // arc: red(0) -> gold -> green(170)
 
@@ -43,6 +43,14 @@ constexpr uint32_t AUDIO_TIMEOUT_MS = 250;  // no PCM frames this long -> standb
 // 30 after bench feedback: 45 read as too bright.
 constexpr uint8_t STANDBY_LEVEL = 30;
 
+// --- channel calibration (bullet-pixel die balance) ---
+// Discrete-RGB pixels usually run green/blue hotter than red, which
+// washes amber into white. Tune live with 'c' + '+/-' on the console,
+// then bake the values that looked right here. 255 = unchanged.
+constexpr uint8_t CAL_R = 255;
+constexpr uint8_t CAL_G = 200;
+constexpr uint8_t CAL_B = 100;
+
 // --- audio glow tuning ---
 // AGC_FLOOR: the quietest sustained audio energy that still reads as
 // full-scale (sustained content at/below this stays dim). Set so that
@@ -56,23 +64,23 @@ constexpr uint16_t AGC_PEAK_HALFLIFE_MS = 800;
 // Brightness follows the same envelope via glowLevel().
 constexpr uint16_t GLOW_HUE_QUIET = 130;  // green end of the ramp
 constexpr uint8_t GLOW_SAT = 220;         // punchy but not neon
-constexpr uint8_t COLOR_LEVEL = 200;      // fixed level for the color-only glow
+constexpr uint8_t COLOR_LEVEL = 180;      // fixed level for the color-only glow
 
 // --- waves pattern: static color, stepped by loud waves ---
 constexpr uint8_t WAVES_TRIGGER = 200;      // envelope that counts as a wave
 constexpr uint16_t WAVES_COOLDOWN_MS = 350; // min time between color steps
-constexpr uint8_t WAVES_LEVEL = 220;        // display level of the static color
+constexpr uint8_t WAVES_LEVEL = 180;        // display level of the static color
 
 // --- stripes pattern: palette stripes rotated by loud waves ---
 constexpr uint8_t STRIPE_TRIGGER = 160;      // envelope that rotates the stripes
 constexpr uint16_t STRIPE_COOLDOWN_MS = 250; // min time between rotations
-constexpr uint8_t STRIPE_LEVEL = 220;        // display level of the stripes
+constexpr uint8_t STRIPE_LEVEL = 180;        // display level of the stripes
 
 // --- boot defaults: flash and go, no serial needed ---
 // Any name from PATTERNS.md. Unknown names fall back (static / glow)
 // with a warning on the console.
-constexpr const char* DEFAULT_PATTERN = "static";
-constexpr const char* DEFAULT_AUDIO_PATTERN = "glow";
+constexpr const char* DEFAULT_PATTERN = "chase";
+constexpr const char* DEFAULT_AUDIO_PATTERN = "stripes";
 
 // --- pairing ---
 // A fixed, self-chosen pairing code is not possible against modern phones:

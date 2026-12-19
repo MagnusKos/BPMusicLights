@@ -11,8 +11,8 @@
 // connected state: warm-white standby while paused, an energy glow while
 // PCM frames flow. Disconnect -> patterns come back.
 
-enum Pattern { P_DIAG, P_RAMP, P_STATIC, P_TWINKLE, P_CHASE, P_CYCLE, P_COUNT };
-const char* const PATTERN_NAMES[P_COUNT] = {"diag", "ramp", "static", "twinkle", "chase", "cycle"};
+enum Pattern { P_DIAG, P_RAMP, P_CAL, P_STATIC, P_TWINKLE, P_CHASE, P_CYCLE, P_COUNT };
+const char* const PATTERN_NAMES[P_COUNT] = {"diag", "ramp", "cal", "static", "twinkle", "chase", "cycle"};
 
 // Audio patterns: active while a phone is connected and audio flows.
 // Separate set from the disconnected patterns; 'p' cycles whichever
@@ -35,6 +35,11 @@ static uint8_t brightness = DEFAULT_BRIGHTNESS;
 static bool gammaOn = true;
 static int orderIdx = 0;  // RGB to start; run DIAG and press 'o' until p0 is red
 static bool khz400 = LED_KHZ400_DEFAULT;
+
+// Live channel calibration state (see 'c' key). When a channel is
+// selected, +/- adjust its gain instead of brightness.
+static uint8_t calR = CAL_R, calG = CAL_G, calB = CAL_B;
+static int calChannel = -1;  // -1 none, 0 R, 1 G, 2 B
 
 static const uint8_t ORDERS[] = {NEO_RGB, NEO_GRB, NEO_RBG, NEO_BRG, NEO_GBR, NEO_BGR};
 static const char* const ORDER_NAMES[] = {"RGB", "GRB", "RBG", "BRG", "GBR", "BGR"};
@@ -101,7 +106,14 @@ static void printState() {
 }
 
 static void printHelp() {
-    Serial.println("keys: p next pattern | +/- brightness | g gamma | o color order | k 400/800kHz | b bt status | y accept pairing | x xmas palette | ? help");
+    Serial.println("keys: p next pattern | +/- brightness or cal | g gamma | o color order | k 400/800kHz | b bt status | y accept pairing | x xmas palette | c cal channel | ? help");
+}
+
+static void printCal() {
+    static const char* const CH[3] = {"R", "G", "B"};
+    const char* sel = calChannel < 0 ? "none" : CH[calChannel];
+    Serial.printf("cal: R=%d G=%d B=%d (adjusting %s, +/- changes it)\n",
+                  calR, calG, calB, sel);
 }
 
 // Runtime Bluetooth diagnostics: the Arduino core compiles IDF logging
@@ -123,9 +135,8 @@ static void printBTStatus() {
 }
 
 static void setPixel(int i, Hsv c) {
-    Rgb rgb = hsvToRgb(sanitize(c));
-    if (gammaOn) rgb = gammaCorrect(rgb);
-    rgb = dim(rgb, brightness);  // after gamma: linear master fader
+    // Same pipeline as everything else, at full level
+    Rgb rgb = levelColor(c, 255, brightness, gammaOn);
     strip->setPixelColor(i, rgb.r, rgb.g, rgb.b);
 }
 
@@ -163,6 +174,22 @@ static void renderRamp() {
         uint8_t v = (uint8_t)((uint32_t)i * 255 / (LED_COUNT - 1));
         if (gammaOn) v = gammaCorrect({v, v, v}).r;
         setPixelRaw(i, v, v, v);
+    }
+}
+
+// Calibration screen: four segments (R, G, B, white) through the
+// calibrated pipeline, a stable reference for the 'c' / '+/-' tuning
+// that needs no phone. Adjust until R, G and B look equally bright.
+static void renderCal() {
+    const int seg = LED_COUNT / 4;
+    for (int i = 0; i < LED_COUNT; i++) {
+        Rgb c;
+        if (i < seg)         c = {255, 0, 0};
+        else if (i < 2 * seg) c = {0, 255, 0};
+        else if (i < 3 * seg) c = {0, 0, 255};
+        else                  c = {255, 255, 255};
+        Rgb out = calibratedColor(c, brightness, gammaOn);
+        strip->setPixelColor(i, out.r, out.g, out.b);
     }
 }
 
@@ -277,6 +304,11 @@ static void selectPattern(int p) {
     if (pattern == P_RAMP) {
         Serial.println("RAMP: raw grayscale, ignores brightness; 'g' toggles gamma.");
     }
+    if (pattern == P_CAL) {
+        Serial.println("CAL: R|G|B|white segments, through the channel calibration.");
+        Serial.println("Tune G and B until the WHITE segment is neutral (no tint).");
+        Serial.println("R/G/B segments will look unequally bright: that is correct.");
+    }
     if (pattern == P_DIAG) {
         Serial.println("DIAG: p0=RED p1=GREEN p2=BLUE p3=WHITE p4=GRAY (raw).");
         Serial.println("If p0 is not red, press 'o' until it is.");
@@ -286,6 +318,26 @@ static void selectPattern(int p) {
 static void selectAudioPattern(int p) {
     audioPattern = p;
     printState();
+}
+
+static uint8_t* calPtr() {
+    switch (calChannel) {
+        case 0: return &calR;
+        case 1: return &calG;
+        case 2: return &calB;
+        default: return nullptr;
+    }
+}
+
+static void adjustCal(int delta) {
+    uint8_t* v = calPtr();
+    if (!v) return;
+    if (delta > 0)
+        *v = (*v > 255 - 16) ? 255 : (uint8_t)(*v + 16);
+    else
+        *v = (*v >= 16) ? (uint8_t)(*v - 16) : 0;
+    setCalibration(calR, calG, calB);
+    printCal();
 }
 
 static void handleSerial() {
@@ -299,18 +351,30 @@ static void handleSerial() {
                     selectPattern((pattern + 1) % P_COUNT);
                 break;
             case '+':
-                brightness = (brightness > 255 - 16) ? 255 : brightness + 16;
-                printState();
+                if (calChannel >= 0)
+                    adjustCal(+1);
+                else {
+                    brightness = (brightness > 255 - 16) ? 255 : brightness + 16;
+                    printState();
+                }
                 break;
             case '-':
-                brightness = (brightness >= 16) ? brightness - 16 : 0;
-                printState();
+                if (calChannel >= 0)
+                    adjustCal(-1);
+                else {
+                    brightness = (brightness >= 16) ? brightness - 16 : 0;
+                    printState();
+                }
                 break;
             case 'g': gammaOn = !gammaOn; printState(); break;
             case 'o': orderIdx = (orderIdx + 1) % 6; rebuildStrip(); printState(); break;
             case 'k': khz400 = !khz400; rebuildStrip(); printState(); break;
             case 'b': printBTStatus(); break;
             case 'x': setXmasPalette(!xmasPalette()); printState(); break;
+            case 'c':
+                calChannel = (calChannel + 2) % 4 - 1;  // none -> R -> G -> B -> none
+                printCal();
+                break;
             case 'y':
                 if (pairingPending) {
                     pairingPending = false;
@@ -385,6 +449,7 @@ void loop() {
             switch (pattern) {
                 case P_DIAG:    renderDiag();      break;
                 case P_RAMP:    renderRamp();      break;
+                case P_CAL:     renderCal();       break;
                 case P_STATIC:  renderStatic();    break;
                 case P_TWINKLE: renderTwinkle();   break;
                 case P_CHASE:   renderChase(now);  break;

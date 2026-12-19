@@ -35,10 +35,10 @@ PSRAM, classic BT. Linux host.
   bluedroid=ENABLED, mac printed, ~124KB heap cost.
 - Color policy: violet band never shown, blue dimmed (config.h hue
   bands). Xmas palette mode (config default ON, 'x' serial key,
-  setXmasPalette in colors.cpp) is stronger: only hues 0..170 plus warm
-  white, everything else projects into the arc and the palette drops
-  its blue/pink entries. Twinkle/chase/static pick the palette via
-  activePalette().
+  setXmasPalette in colors.cpp) is stronger: only hues 0..170, and the
+  xmas palette is red, green, amber gold (no white; static shows red
+  in xmas mode). Everything else projects into the arc.
+  Twinkle/chase/static pick the palette via activePalette().
 - Architecture: two pattern sets. Classic patterns (P_* enum, main.cpp)
   render when disconnected; audio patterns (AP_* enum: glow, bright,
   color, waves, stripes) render when connected and PCM frames flow.
@@ -58,6 +58,12 @@ PSRAM, classic BT. Linux host.
   config.h). A fixed pairing code is impossible against modern phones
   (SSP codes are stack-generated); do not hunt for a fixed-PIN API, the
   IDF 6.1 header only offers fixed pins for legacy pairing.
+- Channel calibration: bullet-pixel dies are unbalanced (green/blue
+  hotter than red), amber reads as white without correction. Gains are
+  applied at the END of levelColor and in calibratedColor() (the 'cal'
+  pattern's raw-channel path, no hue policy so it works in xmas mode
+  too); diag/ramp stay fully raw on purpose. 'c' + '+/-' tune live;
+  CAL_R/G/B in config.h are the baked defaults.
 - The chip is silicon rev v1.0 and that is fine for this stack. The old
   NuttX deprecation story is irrelevant here, we do not use NuttX.
 

@@ -8,6 +8,25 @@ bool xmasPalette() { return xmasMode; }
 
 void setXmasPalette(bool on) { xmasMode = on; }
 
+static uint8_t calR = CAL_R, calG = CAL_G, calB = CAL_B;
+
+static uint8_t calCh(uint8_t v, uint8_t gain) {
+    if (gain == 255) return v;  // >>8 math alone tops out at 253
+    return (uint8_t)((uint16_t)v * gain >> 8);
+}
+
+void setCalibration(uint8_t r, uint8_t g, uint8_t b) {
+    calR = r;
+    calG = g;
+    calB = b;
+}
+
+Rgb calibratedColor(Rgb c, uint8_t master, bool gamma) {
+    if (gamma) c = gammaCorrect(c);
+    const Rgb out = dim(c, master);
+    return {calCh(out.r, calR), calCh(out.g, calG), calCh(out.b, calB)};
+}
+
 Hsv sanitize(Hsv c) {
     if (xmasMode) {
         // Christmas mode: only the red-orange-yellow-green arc exists.
@@ -85,7 +104,9 @@ Rgb dim(Rgb c, uint8_t level) {
 Rgb levelColor(Hsv base, uint8_t level, uint8_t master, bool gamma) {
     Rgb rgb = hsvToRgb(sanitize(base));
     if (gamma) rgb = gammaCorrect(rgb);
-    return dim(dim(rgb, level), master);
+    Rgb out = dim(dim(rgb, level), master);
+    // last stage: the string's own die balance
+    return {calCh(out.r, calR), calCh(out.g, calG), calCh(out.b, calB)};
 }
 
 const Hsv STANDBY_COLOR = {30, 140, 255};  // amber ember
@@ -94,16 +115,15 @@ const Hsv PALETTE[] = {
     {35, 60, 255},    // warm white
     {0, 255, 255},    // red
     {130, 200, 255},  // green
-    {45, 150, 255},   // gold
+    {36, 150, 255},   // amber gold
     {210, 140, 200},  // ice blue, dimmed further by policy
     {345, 110, 255},  // pink
 };
 const int PALETTE_SIZE = sizeof(PALETTE) / sizeof(PALETTE[0]);
 
 const Hsv PALETTE_XMAS[] = {
-    {35, 60, 255},    // warm white
     {0, 255, 255},    // red
     {130, 200, 255},  // green
-    {45, 150, 255},   // gold
+    {36, 150, 255},   // amber gold
 };
 const int PALETTE_XMAS_SIZE = sizeof(PALETTE_XMAS) / sizeof(PALETTE_XMAS[0]);

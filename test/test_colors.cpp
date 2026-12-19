@@ -226,6 +226,33 @@ int main() {
     CHECK(amberX.r > amberX.g && amberX.g > amberX.b && amberX.b > 0);
     setXmasPalette(false);  // leave classic mode for future additions
 
+    // --- channel calibration: the string's die balance ---
+    setCalibration(255, 255, 255);
+    Rgb id = levelColor({0, 0, 255}, 255, 255);          // white
+    CHECK(id.r == 255 && id.g == 255 && id.b == 255);    // identity exact
+    setCalibration(255, 128, 64);
+    Rgb scaled = levelColor({0, 0, 255}, 255, 255);
+    CHECK(scaled.r == 255 && scaled.g == 127 && scaled.b == 63);
+    Rgb redC = levelColor({0, 255, 255}, 255, 255);      // pure red
+    CHECK(redC.r == 255);                                // gains keep red intact
+    setCalibration(0, 0, 0);
+    Rgb dark = levelColor({0, 0, 255}, 255, 255);
+    CHECK(dark.r == 0 && dark.g == 0 && dark.b == 0);    // full kill
+    setCalibration(255, 255, 255);                       // restore identity
+    Rgb back = levelColor({0, 0, 255}, 255, 255);
+    CHECK(back.r == 255 && back.g == 255 && back.b == 255);
+
+    // --- calibratedColor: raw channel colors through gamma/dim/cal ---
+    Rgb cr = calibratedColor({255, 0, 0}, 255, true);
+    CHECK(cr.r == 255 && cr.g == 0 && cr.b == 0);        // identity keeps channels
+    setCalibration(255, 128, 64);
+    Rgb cw = calibratedColor({255, 255, 255}, 255, true);
+    CHECK(cw.r == 255 && cw.g == 127 && cw.b == 63);     // gains applied, no hue policy
+    setCalibration(0, 0, 0);
+    Rgb ck = calibratedColor({255, 255, 255}, 255, true);
+    CHECK(ck.r == 0 && ck.g == 0 && ck.b == 0);
+    setCalibration(255, 255, 255);                       // restore
+
     if (failures == 0) {
         printf("all checks passed\n");
         return 0;

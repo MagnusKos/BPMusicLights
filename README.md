@@ -37,6 +37,11 @@ needed so far.
 Keep the pixel wiring away from the board antenna. WS281x data lines
 radiate noise into the 2.4GHz band, which is where the Bluetooth lives.
 
+If amber or warm colors read as cold white, the string's green/blue
+dies are hotter than its red one (typical for discrete-RGB bullets).
+Calibrate per channel with the `c` and `+`/`-` keys, see PATTERNS.md;
+bake the values into `CAL_R`/`CAL_G`/`CAL_B` in config.h when done.
+
 If the last bulbs dim on bright scenes, feed 5V into the far end of the
 string as well.
 

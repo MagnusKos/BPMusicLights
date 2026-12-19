@@ -27,6 +27,7 @@ KEYS = {
     "b": "bluetooth stack status",
     "y": "accept pending pairing",
     "x": "xmas palette on/off",
+    "c": "cycle calibration channel",
     "h": "help from device",
     "?": "help from device",
 }

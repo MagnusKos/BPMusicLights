@@ -36,6 +36,17 @@ Rgb dim(Rgb c, uint8_t level);
 // (the standby bug).
 Rgb levelColor(Hsv base, uint8_t level, uint8_t master, bool gamma = true);
 
+// Per-channel calibration for unbalanced LED dies (discrete-RGB bullet
+// pixels typically run green and blue 2-3x hotter than red, so amber
+// reads as white). Gains are 0..255, 255 = unchanged. Applied at the
+// very end of levelColor; the raw diag/ramp paths stay uncalibrated.
+void setCalibration(uint8_t r, uint8_t g, uint8_t b);
+
+// A raw RGB color through the output stages only (gamma, master dim,
+// channel calibration), no hue policy. For the calibration screen,
+// which must show the real channels in every palette mode.
+Rgb calibratedColor(Rgb c, uint8_t master, bool gamma);
+
 // Standby/glow color: amber, saturated enough to stay warm at low levels
 // where the eye desaturates white-ish colors toward cold gray.
 extern const Hsv STANDBY_COLOR;
