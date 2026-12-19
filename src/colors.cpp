@@ -34,19 +34,11 @@ Hsv sanitize(Hsv c) {
         if (c.h > HUE_XMAS_MAX) {
             c.h = (c.h - HUE_XMAS_MAX < 360 - c.h) ? HUE_XMAS_MAX : 0;
         }
-        return c;
     }
-    if (c.h >= HUE_VIOLET_MIN && c.h < HUE_VIOLET_MAX) {
-        // Push out of the forbidden band to the nearest edge.
-        c.h = (c.h - HUE_VIOLET_MIN < HUE_VIOLET_MAX - c.h)
-                  ? (uint16_t)(HUE_VIOLET_MIN - 1)
-                  : (uint16_t)HUE_VIOLET_MAX;
-    }
-    if (c.h >= HUE_BLUE_MIN && c.h < HUE_VIOLET_MIN) {
-        c.v = (uint8_t)((uint16_t)c.v * BLUE_DIM_NUM >> 8);
-    }
+    // Classic mode: authored colors are trusted as authored.
     return c;
 }
+
 
 Rgb hsvToRgb(Hsv in) {
     const uint32_t hp = in.h % 360;

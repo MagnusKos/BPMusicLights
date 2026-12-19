@@ -239,7 +239,7 @@ static void renderCycle(uint32_t now) {
         c.h = (uint16_t)((now / 25 + i * 7) % 360);
         c.s = 170;
         c.v = 170;
-        setPixel(i, c);
+        setPixel(i, c);  // full wheel in classic mode, arc via sanitize in xmas
     }
 }
 

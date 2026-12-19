@@ -34,9 +34,8 @@ calibration compose, and the rendering invariants, live in DESIGN.md.
 - `twinkle`: random bulbs light up in palette colors and fade out.
 - `chase`: a comet in a palette color runs along the strip, the color
   changes every few seconds.
-- `cycle`: a slow hue sweep, showing the color policy in motion: the
-  violet band is skipped, blue is dimmed, and in xmas mode only the
-  red-yellow-green arc exists.
+- `cycle`: a slow hue sweep: the full wheel in classic mode, the
+  red-yellow-green arc in xmas mode.
 
 ## Audio patterns (connected, music playing)
 

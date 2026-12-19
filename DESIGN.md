@@ -69,15 +69,17 @@ purpose: they show what the strip is actually being sent.
 
 ## Color policy
 
-Two layers. Baseline: hues 236 to 335 degrees
-(`HUE_VIOLET_MIN`/`HUE_VIOLET_MAX`, violet and purple) are never shown,
-they project to the nearest band edge; hues 200 to 236 (`HUE_BLUE_MIN`
-to the violet band, blue) are dimmed to about 60 percent
-(`BLUE_DIM_NUM`). The stronger switch is the christmas palette
-(`XMAS_PALETTE_DEFAULT`, the `x` key): only hues 0 to 170
-(`HUE_XMAS_MAX`) exist, everything above projects into the arc, and
-the xmas palette itself is red, green and amber gold. The cycle
-pattern shows the policy in motion.
+Exactly one hue policy remains: the christmas palette
+(`XMAS_PALETTE_DEFAULT`, the `x` key) is a mode — in xmas mode only
+hues 0 to 170 (`HUE_XMAS_MAX`) exist and everything above projects
+into the arc; that projection lives in `sanitize()` and is the whole
+policy. Classic mode has no hue rules at all: `sanitize()` is the
+identity, authored colors (palette entries, band colors, the glow
+ramp) render exactly as written, and the cycle pattern sweeps the
+full wheel. The stage-1 violet/blue rules were retired at the
+owner's direction: after scoping showed they only second-guessed
+authored colors (dimmed ice blue, shifted bands blue), the remaining
+rule on cycle's generated sweep was removed too.
 
 ## Audio envelope
 

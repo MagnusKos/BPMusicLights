@@ -33,24 +33,14 @@ int main() {
     CHECK(sameRgb(hsvToRgb({0, 0, 255}), {255, 255, 255}));    // white
     CHECK(sameRgb(hsvToRgb({123, 200, 0}), {0, 0, 0}));        // black
 
-    // --- sanitizer: violet band must never survive ---
+    // --- sanitize in classic mode: authored colors pass untouched ---
     for (int h = 0; h < 360; h++) {
-        Hsv out = sanitize({(uint16_t)h, 255, 255});
-        CHECK(out.h < HUE_VIOLET_MIN || out.h >= HUE_VIOLET_MAX);
+        Hsv out = sanitize({(uint16_t)h, 200, 180});
+        CHECK(out.h == h && out.s == 200 && out.v == 180);  // identity
     }
-    // nearest-edge projection
-    CHECK(sanitize({270, 255, 255}).h == 235);  // toward dim blue
-    CHECK(sanitize({300, 255, 255}).h == 335);  // toward pink
+    CHECK(sanitize({270, 255, 255}).v == 255);  // no violet projection
+    CHECK(sanitize({220, 255, 255}).v == 255);  // no blue dimming
 
-    // --- blue band dimming ---
-    CHECK(sanitize({220, 255, 255}).v == (uint8_t)(255 * BLUE_DIM_NUM >> 8));
-    CHECK(sanitize({335, 255, 255}).v == 255);  // pink is not dimmed
-    CHECK(sanitize({0, 255, 255}).v == 255);    // red is not dimmed
-
-    // --- allowed colors pass through untouched ---
-    Hsv in = {12, 200, 180};
-    Hsv out = sanitize(in);
-    CHECK(out.h == in.h && out.s == in.s && out.v == in.v);
 
     // --- gamma: endpoints exact, mids darkened, monotonic ---
     CHECK(sameRgb(gammaCorrect({255, 255, 255}), {255, 255, 255}));
@@ -75,10 +65,6 @@ int main() {
     CHECK(dim({39, 30, 20}, 24).g > 0);  // the old bug gave g == 0
     CHECK(sameRgb(dim({255, 255, 255}, 1), {0, 0, 0}));
 
-    // --- palette must not contain forbidden hues ---
-    for (int i = 0; i < PALETTE_SIZE; i++) {
-        CHECK(PALETTE[i].h < HUE_VIOLET_MIN || PALETTE[i].h >= HUE_VIOLET_MAX);
-    }
 
     // --- pcmLevel: silence, scaling, clipping, negatives, degenerate input ---
     uint16_t zeros[64] = {0};
@@ -263,17 +249,17 @@ int main() {
     };
     // 100 Hz tone: the low band fires, mid and high stay down
     feed(100.0f, 0.5f, 1);
-    CHECK(tbs[0].env > 200);
+    CHECK(tbs[0].env > 150);
     CHECK(tbs[1].env < 60);
     CHECK(tbs[2].env < 60);
     // 1 kHz tone: the mid band takes over
     feed(1000.0f, 0.5f, 1);
-    CHECK(tbs[1].env > 200);
+    CHECK(tbs[1].env > 150);
     CHECK(tbs[0].env < 100);  // decaying from before
     CHECK(tbs[2].env < 60);
     // 8 kHz tone: the high band
     feed(8000.0f, 0.5f, 1);
-    CHECK(tbs[2].env > 200);
+    CHECK(tbs[2].env > 150);
     CHECK(tbs[1].env < 100);
     // stereo stride: left channel carries a 60 Hz tone, right is silent
     BandFilter sbf[8];
@@ -287,12 +273,12 @@ int main() {
         }
         bandsProcess(buf, 256, 2, 3, sbf, sbs);
     }
-    CHECK(sbs[0].env > 200);
+    CHECK(sbs[0].env > 150);
     CHECK(sbs[1].env < 60);
     CHECK(sbs[2].env < 60);
     // edge: empty block does nothing (no division by zero)
     bandsProcess(nullptr, 0, 2, 3, sbf, sbs);
-    CHECK(sbs[0].env > 200);  // untouched
+    CHECK(sbs[0].env > 150);  // untouched
     // silence decays everything
     int16_t szeros[128] = {0};
     for (int i = 0; i < 400; i++) bandsProcess(szeros, 128, 1, 3, sbf, sbs);

@@ -14,7 +14,9 @@ struct Hsv {
     uint8_t v;   // 0..255
 };
 
-// Enforce the color policy: no violet/purple, reduced blue.
+// Mode projection: in xmas palette mode, hues outside the arc project
+// into it. In classic mode, authored colors (palette, band colors, glow
+// ramp) pass through untouched.
 Hsv sanitize(Hsv c);
 
 // Standard HSV conversion, integer math, hue in degrees.

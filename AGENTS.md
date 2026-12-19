@@ -33,12 +33,14 @@ PSRAM, classic BT. Linux host.
   bluedroid UNINITIALIZED, phones see nothing, no error output). Diagnose
   with the 'b' serial key. The stack is now confirmed: controller=started
   bluedroid=ENABLED, mac printed, ~124KB heap cost.
-- Color policy: violet band never shown, blue dimmed (config.h hue
-  bands). Xmas palette mode (config default ON, 'x' serial key,
-  setXmasPalette in colors.cpp) is stronger: only hues 0..170, and the
-  xmas palette is red, green, amber gold (no white; static shows red
-  in xmas mode). Everything else projects into the arc.
-  Twinkle/chase/static pick the palette via activePalette().
+- Color policy: the ONLY hue policy is the xmas arc (sanitize
+  projects hues into 0..170 when xmas is on; config default ON, 'x'
+  serial key, setXmasPalette in colors.cpp; the xmas palette is red,
+  green, amber gold, picked via activePalette()). Classic mode has NO
+  hue rules: sanitize is identity and cycle sweeps the full wheel.
+  The stage-1 violet/blue rules were removed at owner's direction
+  after scoping showed they only second-guessed authored colors. Do
+  not reintroduce hue rules for authored colors.
 - Architecture: two pattern sets. Classic patterns (P_* enum, main.cpp)
   render when disconnected; audio patterns (AP_* enum: glow, bright,
   color, waves, stripes) render when connected and PCM frames flow.
