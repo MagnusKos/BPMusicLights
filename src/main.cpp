@@ -11,8 +11,8 @@
 // connected state: warm-white standby while paused, an energy glow while
 // PCM frames flow. Disconnect -> patterns come back.
 
-enum Pattern { P_DIAG, P_RAMP, P_CAL, P_STATIC, P_TWINKLE, P_CHASE, P_CYCLE, P_COUNT };
-const char* const PATTERN_NAMES[P_COUNT] = {"diag", "ramp", "cal", "static", "twinkle", "chase", "cycle"};
+enum Pattern { P_DIAG, P_RAMP, P_FLOOR, P_CAL, P_STATIC, P_TWINKLE, P_CHASE, P_CYCLE, P_COUNT };
+const char* const PATTERN_NAMES[P_COUNT] = {"diag", "ramp", "floor", "cal", "static", "twinkle", "chase", "cycle"};
 
 // Audio patterns: active while a phone is connected and audio flows.
 // Separate set from the disconnected patterns; 'p' cycles whichever
@@ -39,7 +39,8 @@ static bool khz400 = LED_KHZ400_DEFAULT;
 // Live channel calibration state (see 'c' key). When a channel is
 // selected, +/- adjust its gain instead of brightness.
 static uint8_t calR = CAL_R, calG = CAL_G, calB = CAL_B;
-static int calChannel = -1;  // -1 none, 0 R, 1 G, 2 B
+static uint8_t blackR = BLACK_R, blackG = BLACK_G, blackB = BLACK_B;
+static int calChannel = -1;  // -1 none, 0..2 gains R/G/B, 3..5 cuts R/G/B
 
 static const uint8_t ORDERS[] = {NEO_RGB, NEO_GRB, NEO_RBG, NEO_BRG, NEO_GBR, NEO_BGR};
 static const char* const ORDER_NAMES[] = {"RGB", "GRB", "RBG", "BRG", "GBR", "BGR"};
@@ -119,10 +120,17 @@ static void printHelp() {
 }
 
 static void printCal() {
-    static const char* const CH[3] = {"R", "G", "B"};
-    const char* sel = calChannel < 0 ? "none" : CH[calChannel];
-    Serial.printf("cal: R=%d G=%d B=%d (adjusting %s, +/- changes it)\n",
-                  calR, calG, calB, sel);
+    if (pattern == P_FLOOR) {
+        static const char* const CUT[4] = {"none", "R cut", "G cut", "B cut"};
+        const int idx = calChannel < 0 ? 0 : calChannel - 2;
+        Serial.printf("black: R=%d G=%d B=%d (adjusting %s; save these as BLACK_* in config.h)\n",
+                      blackR, blackG, blackB, CUT[idx]);
+        return;
+    }
+    static const char* const CH[7] = {"none",  "R gain", "G gain", "B gain",
+                                      "R cut", "G cut",  "B cut"};
+    Serial.printf("cal: R=%d G=%d B=%d  black R=%d G=%d B=%d (adjusting %s)\n",
+                  calR, calG, calB, blackR, blackG, blackB, CH[calChannel + 1]);
 }
 
 // Runtime Bluetooth diagnostics: the Arduino core compiles IDF logging
@@ -186,6 +194,39 @@ static void renderRamp() {
     }
 }
 
+// Black-level calibration: the symptom itself, replayed. The whole
+// strip fades gold to black in a loop; the exponential decay slows as
+// it falls, dwelling exactly in the low levels the cut affects.
+// p0/p1/p2 are pure R/G/B at the same fading level, so each channel's
+// own death is visible. 'c' cycles the three CUTS only, '+/-' adjust:
+// the green cut sets where warm colors die (the ride rule makes the
+// fade sink gold -> black with no red flash), the red and blue cuts
+// only trim the pure probes. The printed values are exactly what to
+// save as BLACK_R/G/B in config.h.
+static const Hsv FLOOR_COLOR = {36, 150, 255};  // gold: the symptom color
+static uint16_t floorLevel = 0;   // fade level, 8 fractional bits
+static uint8_t floorHold = 1;     // dark frames left before restart
+
+static void renderFloor() {
+    if (floorHold > 0) {
+        if (--floorHold == 0) floorLevel = (uint16_t)FLOOR_FADE_START << 8;
+    } else {
+        floorLevel = (uint16_t)(floorLevel - ((uint32_t)floorLevel * FLOOR_FADE_RATE >> 8));
+        if (floorLevel < (1 << 8)) {  // below display level 1: pause dark
+            floorLevel = 0;
+            floorHold = FLOOR_HOLD_FRAMES;
+        }
+    }
+    const uint8_t level = (uint8_t)(floorLevel >> 8);
+    Rgb rgb = levelColor(FLOOR_COLOR, level, brightness, gammaOn);
+    for (int i = 3; i < LED_COUNT; i++) strip->setPixelColor(i, rgb.r, rgb.g, rgb.b);
+    static const Rgb PROBE[3] = {{255, 0, 0}, {0, 255, 0}, {0, 0, 255}};
+    for (int i = 0; i < 3; i++) {  // pure channels, no hue policy
+        Rgb p = calibratedColor(PROBE[i], level, brightness, gammaOn);
+        strip->setPixelColor(i, p.r, p.g, p.b);
+    }
+}
+
 // Calibration screen: four segments (R, G, B, white) through the
 // calibrated pipeline, a stable reference for the 'c' / '+/-' tuning
 // that needs no phone. Adjust until R, G and B look equally bright.
@@ -197,7 +238,7 @@ static void renderCal() {
         else if (i < 2 * seg) c = {0, 255, 0};
         else if (i < 3 * seg) c = {0, 0, 255};
         else                  c = {255, 255, 255};
-        Rgb out = calibratedColor(c, brightness, gammaOn);
+        Rgb out = calibratedColor(c, 255, brightness, gammaOn);
         strip->setPixelColor(i, out.r, out.g, out.b);
     }
 }
@@ -331,6 +372,15 @@ static void selectPattern(int p) {
     if (pattern == P_RAMP) {
         Serial.println("RAMP: raw grayscale, ignores brightness; 'g' toggles gamma.");
     }
+    if (pattern == P_FLOOR) {
+        calChannel = -1;   // gains never apply here; start the cycle clean
+        floorLevel = 0;    // restart the fade from the top
+        floorHold = 1;
+        Serial.println("FLOOR: gold fades to black in a loop; p0/p1/p2 = R/G/B probes.");
+        Serial.println("Watch the fade: it should sink gold -> black, no lingering dot.");
+        Serial.println("'c' picks a cut, +/- adjusts: G sets where warm colors die;");
+        Serial.println("R/B only trim the pure probes. Tune at the brightness you run.");
+    }
     if (pattern == P_CAL) {
         Serial.println("CAL: R|G|B|white segments, through the channel calibration.");
         Serial.println("Tune G and B until the WHITE segment is neutral (no tint).");
@@ -356,14 +406,30 @@ static uint8_t* calPtr() {
     }
 }
 
+static uint8_t* cutPtr() {
+    switch (calChannel) {
+        case 3: return &blackR;
+        case 4: return &blackG;
+        case 5: return &blackB;
+        default: return nullptr;
+    }
+}
+
 static void adjustCal(int delta) {
-    uint8_t* v = calPtr();
-    if (!v) return;
-    if (delta > 0)
-        *v = (*v > 255 - 16) ? 255 : (uint8_t)(*v + 16);
-    else
-        *v = (*v >= 16) ? (uint8_t)(*v - 16) : 0;
-    setCalibration(calR, calG, calB);
+    if (calChannel <= 2) {  // gains, coarse steps
+        uint8_t* v = calPtr();
+        if (!v) return;
+        *v = (delta > 0) ? ((*v > 255 - 16) ? 255 : (uint8_t)(*v + 16))
+                         : ((*v >= 16) ? (uint8_t)(*v - 16) : 0);
+        setCalibration(calR, calG, calB);
+    } else {                // black cuts: unit steps, the interesting
+                            // region is single-digit values
+        uint8_t* v = cutPtr();
+        if (!v) return;
+        *v = (delta > 0) ? ((uint8_t)(*v > 254 ? 255 : *v + 1))
+                         : ((uint8_t)(*v >= 1 ? *v - 1 : 0));
+        setBlackLevel(blackR, blackG, blackB);
+    }
     printCal();
 }
 
@@ -399,7 +465,10 @@ static void handleSerial() {
             case 'b': printBTStatus(); break;
             case 'x': setXmasPalette(!xmasPalette()); printState(); break;
             case 'c':
-                calChannel = (calChannel + 2) % 4 - 1;  // none -> R -> G -> B -> none
+                if (pattern == P_FLOOR)
+                    calChannel = (calChannel < 3) ? 3 : (calChannel < 5 ? calChannel + 1 : -1);
+                else
+                    calChannel = (calChannel + 2) % 7 - 1;  // none,R,G,B,Rcut,Gcut,Bcut
                 printCal();
                 break;
             case 'y':
@@ -478,6 +547,7 @@ void loop() {
             switch (pattern) {
                 case P_DIAG:    renderDiag();      break;
                 case P_RAMP:    renderRamp();      break;
+                case P_FLOOR:   renderFloor();     break;
                 case P_CAL:     renderCal();       break;
                 case P_STATIC:  renderStatic();    break;
                 case P_TWINKLE: renderTwinkle();   break;

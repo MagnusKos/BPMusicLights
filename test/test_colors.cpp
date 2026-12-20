@@ -230,6 +230,47 @@ int main() {
     Rgb back = levelColor({0, 0, 255}, 255, 255);
     CHECK(back.r == 255 && back.g == 255 && back.b == 255);
 
+    // --- black level: per-channel glow-onset cut ---
+    setBlackLevel(0, 0, 0);
+    Rgb bl0 = levelColor({0, 0, 255}, 255, 255);         // zero cuts: identity
+    CHECK(bl0.r == 255 && bl0.g == 255 && bl0.b == 255);
+    setBlackLevel(16, 8, 4);
+    Rgb blCut = levelColor({0, 0, 255}, 255, 255);       // white
+    CHECK(blCut.r == 255 && blCut.g == 255 && blCut.b == 255);  // above cuts: intact
+    Rgb blDim = levelColor({0, 0, 255}, 4, 255);         // near-black white
+    CHECK(blDim.r == 0 && blDim.g == 0 && blDim.b == 0);         // all under cut
+    Rgb blMid = levelColor({0, 0, 255}, 6, 255);
+    CHECK(sameRgb(blMid, {0, 0, 0}));  // ride rule: white dies with its green
+    // the low-gold red-glow case: (7,4,0) with RED cut 8 dies to black
+    setCalibration(255, 255, 255);
+    Rgb goldBottom = levelColor(PALETTE_XMAS[2], 12, 255);
+    CHECK(goldBottom.r == 0 || goldBottom.r > 8);  // red either cut or above
+    setBlackLevel(0, 0, 0);                              // restore
+    setCalibration(CAL_R, CAL_G, CAL_B);                 // restore user config
+
+    // --- ride rule: a color with material green dies with its green ---
+    setCalibration(CAL_R, CAL_G, CAL_B);
+    setBlackLevel(0, 2, 0);
+    const Hsv MAGENTA = {300, 170, 170};  // classic cycle sweep: trace green
+    for (int L = 1; L <= 40; L++) {
+        Rgb gold = levelColor(PALETTE_XMAS[2], (uint8_t)L, 120);
+        CHECK(gold.g > 0 || (gold.r == 0 && gold.b == 0));  // never mono-red
+        Rgb warm = levelColor(PALETTE[0], (uint8_t)L, 120);
+        CHECK(warm.g > 0 || (warm.r == 0 && warm.b == 0));  // never mono
+        Rgb amber = levelColor(STANDBY_COLOR, (uint8_t)L, 120);
+        CHECK(amber.g > 0 || (amber.r == 0 && amber.b == 0));
+    }
+    // gold dies as gold: the death frame keeps red AND green
+    Rgb goldDeath = levelColor(PALETTE_XMAS[2], 14, 120);
+    CHECK(goldDeath.r > 0 && goldDeath.g > 0);
+    // pure red is exempt: its own cut governs, no green to ride
+    Rgb redLow = levelColor({0, 255, 255}, 5, 120);
+    CHECK(redLow.r > 0 && redLow.g == 0 && redLow.b == 0);
+    // trace-green colors are exempt: magenta keeps fading on red+blue
+    Rgb magLow = levelColor(MAGENTA, 20, 120);
+    CHECK(magLow.g == 0 && (magLow.r > 0 || magLow.b > 0));
+    setBlackLevel(0, 0, 0);                              // restore
+
     // --- band filters: synthetic tones land in their own band ---
     BandFilter tbf[8];
     BandState tbs[3] = {};
@@ -285,15 +326,32 @@ int main() {
     CHECK(sbs[0].env < 60);
 
     // --- calibratedColor: raw channel colors through gamma/dim/cal ---
-    Rgb cr = calibratedColor({255, 0, 0}, 255, true);
+    Rgb cr = calibratedColor({255, 0, 0}, 255, 255, true);
     CHECK(cr.r == 255 && cr.g == 0 && cr.b == 0);        // identity keeps channels
     setCalibration(255, 128, 64);
-    Rgb cw = calibratedColor({255, 255, 255}, 255, true);
+    Rgb cw = calibratedColor({255, 255, 255}, 255, 255, true);
     CHECK(cw.r == 255 && cw.g == 127 && cw.b == 63);     // gains applied, no hue policy
     setCalibration(0, 0, 0);
-    Rgb ck = calibratedColor({255, 255, 255}, 255, true);
+    Rgb ck = calibratedColor({255, 255, 255}, 255, 255, true);
     CHECK(ck.r == 0 && ck.g == 0 && ck.b == 0);
     setCalibration(255, 255, 255);                       // restore
+
+    // --- calibratedColor with a level: the floor probe path ---
+    setBlackLevel(16, 8, 4);
+    Rgb pw = calibratedColor({255, 255, 255}, 6, 255, true);
+    CHECK(sameRgb(pw, {0, 0, 5}));              // cut path matches levelColor
+    Rgb pr = calibratedColor({255, 0, 0}, 6, 255, true);
+    CHECK(sameRgb(pr, {0, 0, 0}));              // red under its cut dies
+    Rgb pg = calibratedColor({0, 255, 0}, 6, 255, true);
+    CHECK(sameRgb(pg, {0, 0, 0}));              // green under its cut dies
+    Rgb pb = calibratedColor({0, 0, 255}, 6, 255, true);
+    CHECK(sameRgb(pb, {0, 0, 5}));              // blue above its cut survives
+    Rgb pn = calibratedColor({255, 255, 255}, 128, 255, false);
+    CHECK(sameRgb(pn, {127, 127, 127}));        // gamma-off path
+    Rgb pm = calibratedColor({255, 255, 255}, 255, 128, true);
+    CHECK(sameRgb(pm, {127, 127, 127}));        // master composes with level
+    setBlackLevel(0, 0, 0);                     // restore
+    setCalibration(CAL_R, CAL_G, CAL_B);        // restore user config
 
     if (failures == 0) {
         printf("all checks passed\n");

@@ -13,7 +13,9 @@ warning on the console.
 
 Every pattern renders through the same post-gamma dimming: all of them
 obey the master brightness (`DEFAULT_BRIGHTNESS`, the `+`/`-` keys)
-and each has its own `*_LEVEL` intensity. How levels, brightness and
+and each has its own `*_LEVEL` intensity. At low intensity warm
+colors shift toward gold (the blue channel truncates first); this is
+accepted behavior, see DESIGN.md. How levels, brightness and
 calibration compose, and the rendering invariants, live in DESIGN.md.
 
 ## Classic patterns (no connection)
@@ -25,10 +27,27 @@ calibration compose, and the rendering invariants, live in DESIGN.md.
 - `ramp`: grayscale staircase 0..255 across the strip, eyeball gamma
   with `g`. The five black bulbs at the dark end with gamma on are
   expected, see DESIGN.md. Raw like diag.
+- `floor`: black-level calibration, the symptom replayed in a loop.
+  The strip fades gold to black and restarts (about a 6 s cycle); the
+  exponential decay slows as it falls, so the fade lingers exactly at
+  the bottom levels the cut affects. p0/p1/p2 are pure red/green/blue
+  bulbs at the same fading level, through the same gains and cuts.
+  With the ride rule (a color with material green dies with its
+  green — see DESIGN.md) the green cut is the single death knob:
+  every warm color dies at its own ratio, so the fade sinks
+  gold -> black with no red flash by construction. `c` cycles ONLY
+  the three cuts (the gains never appear), `+`/`-` adjust the
+  selected one in steps of 1; the red and blue cuts only trim the
+  dim glow of the pure probes (keep R at or below G). The cuts are
+  absolute output thresholds, so tune at the brightness the device
+  runs, in lighting like the real one. The three printed values are
+  exactly what to save as `BLACK_R`/`BLACK_G`/`BLACK_B` in config.h.
 - `cal`: calibration screen. Four segments, red, green, blue, white,
   through the calibrated pipeline (unlike diag). Tune the channel
-  gains here: `c` picks a channel, `+`/`-` adjust it, the target is a
-  neutral white segment. The full method and the math: DESIGN.md.
+  gains here: `c` cycles the six tunables (three gains, three black
+  cuts), `+`/`-` adjust the selected one (gains step 16, cuts step 1),
+  the gain target is a neutral white segment. The black cuts are
+  tuned on `floor`. The full method and the math: DESIGN.md.
 - `static`: the whole strip in one color, warm white in classic mode,
   red in xmas mode (the first palette entry of the active mode).
 - `twinkle`: random bulbs light up in palette colors and fade out.
@@ -49,7 +68,9 @@ to the classic pattern.
   music. Green at quiet, gold at mid, red and bright at peaks.
   Knobs: `GLOW_HUE_QUIET`, `GLOW_SAT`, `STANDBY_LEVEL`, `AGC_FLOOR`,
   `AGC_PEAK_HALFLIFE_MS`.
-- `bright`: brightness only, fixed amber. The classic glow. Knobs:
+- `bright`: brightness only, fixed amber. The classic glow; dims
+  through gold at low envelope (the warm shift, see DESIGN.md).
+  Knobs:
   `STANDBY_LEVEL`, the AGC knobs.
 - `color`: hue only at a fixed level. Knob: `COLOR_LEVEL`.
 - `waves`: the whole strip in one palette color; each loud wave steps

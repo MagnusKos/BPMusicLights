@@ -35,19 +35,28 @@ Rgb dim(Rgb c, uint8_t level);
 // then dim by level and master. Levels must never be encoded in the HSV
 // value instead: v=30 through the gamma table collapses pink to pure red
 // (the dying-twinkle bug) and v=45 collapsed warm white the same way
-// (the standby bug).
+// (the standby bug). Colors whose green is material (a sixth of the
+// brightest channel) die with their green: once green renders zero the
+// whole color renders black, never mono-red or mono-blue.
 Rgb levelColor(Hsv base, uint8_t level, uint8_t master, bool gamma = true);
 
 // Per-channel calibration for unbalanced LED dies (discrete-RGB bullet
 // pixels typically run green and blue 2-3x hotter than red, so amber
 // reads as white). Gains are 0..255, 255 = unchanged. Applied at the
-// very end of levelColor; the raw diag/ramp paths stay uncalibrated.
+// very end of levelColor; the raw diag/ramp/floor paths stay uncalibrated.
 void setCalibration(uint8_t r, uint8_t g, uint8_t b);
 
-// A raw RGB color through the output stages only (gamma, master dim,
-// channel calibration), no hue policy. For the calibration screen,
-// which must show the real channels in every palette mode.
-Rgb calibratedColor(Rgb c, uint8_t master, bool gamma);
+// Per-channel black level: output values at or below the cut render
+// zero. With the ride rule the green cut is the death knob for warm
+// colors; the red and blue cuts trim pure red / pure blue glow. 0 =
+// unchanged.
+void setBlackLevel(uint8_t r, uint8_t g, uint8_t b);
+
+// A raw RGB color through the output stages only (gamma, level and
+// master dim, channel calibration), no hue policy. For the
+// calibration screen and the floor probes, which must show the real
+// channels in every palette mode.
+Rgb calibratedColor(Rgb c, uint8_t level, uint8_t master, bool gamma);
 
 // Standby/glow color: amber, saturated enough to stay warm at low levels
 // where the eye desaturates white-ish colors toward cold gray.

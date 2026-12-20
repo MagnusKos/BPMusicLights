@@ -38,27 +38,91 @@ paused-connected standby and the glow ramp's silence floor.
 
 ## Channel calibration
 
-Discrete-RGB pixel strings usually run their green and blue dies 2-3x
-hotter than red at the same current, which washes amber into white.
-The firmware applies a per-channel linear gain at the very end of the
-color pipeline. Linear, because die efficiency is a linear scale and
-PWM duty is exactly linear. Per-channel gamma would be the wrong
-tool: it would make channel ratios drift with intensity, which is the
-red-collapse bug from the color pipeline section, reborn as a
-feature. In this perceptual domain a 2x hotter die needs a gain of
-about 188, not 128: halving the duty means multiplying the perceptual
-value by 0.5^(1/2.2).
+Two knobs per channel, both applied at the very end of the color
+pipeline. The gain (`CAL_R`/`CAL_G`/`CAL_B`) fixes die imbalance:
+discrete-RGB pixel strings usually run their green and blue dies
+2-3x hotter than red at the same current, which washes amber into
+white. Linear gain, because die efficiency is a linear scale and PWM
+duty is exactly linear. Per-channel gamma would be the wrong tool: it
+would make channel ratios drift with intensity, which is the
+color-pipeline red-collapse bug reborn as a feature. In this
+perceptual domain a 2x hotter die needs a gain of about 188, not 128:
+halving the duty means multiplying the perceptual value by
+0.5^(1/2.2).
 
-To tune: switch to the `cal` pattern, press `c` repeatedly to cycle
-the selected channel (none -> R -> G -> B -> none), and while a
-channel is selected `+`/`-` adjust its gain in steps of 16 instead of
-brightness.
+The black cut (`BLACK_R`/`BLACK_G`/`BLACK_B`) fixes the bottom end.
+The bench eventually showed the symptom is not per-channel onset
+(all three channels visibly glow at value 1 on this string) but
+channel quantization: warm colors carry green at 45-77% of red,
+so integer truncation kills their green several fade levels before
+their red, and they pass through a pure-red phase on the way out.
+Per-channel cuts cannot fix that — each warm color's green ladder
+is its own (gold 130 post-gamma, warm white 197, amber 114), and an
+exhaustive host scan found no cut triple keeping all three hue-true
+at once. The fix is the ride rule, applied at the very end of
+levelColor: a color whose green is material (at least a sixth of
+its brightest channel) dies with its green — when its rendered
+green is zero, red and blue render zero too. Green is what makes
+red read as a warm color; without it the pixel goes dark instead of
+lingering mono-red. Trace-green colors (the magenta end of the
+classic cycle sweep, green a fifteenth or less of the max) are
+exempt: losing that green does not shift the hue.
+
+To tune the gain: switch to the `cal` pattern, press `c` repeatedly
+to cycle the six tunables (none, R/G/B gain, R/G/B cut), and while a
+tunable is selected `+`/`-` adjust it (gains in steps of 16, cuts in
+steps of 1) instead of brightness.
 
 The target is the WHITE segment: tune G until it has no green tint,
 B until it has no blue tint. Do NOT try to equalize the brightness of
 the R, G and B segments: a correct display shows pure green ~3.4x
 brighter than pure red by design (sRGB encodes the eye's spectral
 sensitivity), so equalizing them over-dims green and blue.
+
+To tune the black cut: switch to the `floor` pattern. It replays the
+symptom in a loop: the whole strip fades gold to black (exponential
+decay, restarting about every 6 s) and the decay slows as it falls,
+so the fade dwells longest exactly at the bottom levels the cut
+affects — the fading IS the brightness search, visiting every low
+level every cycle, so there is no wrong operating point to tune at.
+p0/p1/p2 are pure red/green/blue bulbs at the same fading level,
+through the same cuts and gains, showing each channel's own death.
+With the ride rule the procedure is one knob: `c` selects the green
+cut, `+`/`-` move it until the fade dies where dim warm content
+should end — the last visible frame is gold, then black; a lone red
+or green dot cannot happen for ridden colors. The red and blue cuts
+only trim the pure probes: raise them if the pure red or blue bulb
+still glows below where pure colors should die, and keep the red
+cut at or below the green cut — a red cut past green's death
+amputates warm reds and the fade ends green-ish. The cut is an
+absolute output threshold applied after the master dim, so tune at
+the master the device actually runs and re-check if the master
+changes. Save the printed values as `BLACK_R` / `BLACK_G` /
+`BLACK_B` in config.h. Warm colors then fade to true black instead
+of lingering red. Tune in lighting like the real one: the threshold
+is a property of die, eye and room, and a cut set under bench light
+under-cuts at night.
+(Five earlier designs are retired: a 1..64 staircase glowed almost
+everywhere in room light; a dual-half staircase was unreadable on a
+jagged string where position carries no information; a swept shared
+value plus a six-way channel cycle had too many moving parts to
+reason about; a frozen single-level display tuned at the wrong
+operating point — white at value 11 still reads as a quarter of full
+brightness through the eye's inverse gamma; and per-channel cuts
+alone, which the scan proved cannot keep warm white, gold and amber
+hue-true together. The fading symptom plus the ride rule is the
+minimal instrument.)
+
+The calibration is closed: cuts are all zero (the ride rule plus the
+gains' own truncation do all the work), and the blue gain was lowered
+on the bench to 102 (config.h: 255/200/102). One behavior is
+accepted as a feature: at low intensity warm colors shift toward
+gold. Blue's ladder is the shortest (the blue channel is 45-51% of
+red post-gamma and carries the smallest gain), so blue truncates
+away a few fade levels before the pixel dies — a fading warm-white
+twinkle reads white -> gold -> black, and the `bright` audio pattern
+glows near-white at full envelope and gold when dim. The eye's own
+brightness-dependent hue shift (dim reds read warmer) amplifies it.
 
 When the white looks neutral, note the three values and bake them
 into `CAL_R` / `CAL_G` / `CAL_B` in `config.h`, otherwise the tuning

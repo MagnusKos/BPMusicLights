@@ -43,7 +43,7 @@ PSRAM, classic BT. Linux host.
   not reintroduce hue rules for authored colors.
 - Architecture: two pattern sets. Classic patterns (P_* enum, main.cpp)
   render when disconnected; audio patterns (AP_* enum: glow, bright,
-  color, waves, stripes) render when connected and PCM frames flow.
+  color, waves, stripes, bands) render when connected and PCM frames flow.
   'p' cycles whichever set is active. All rendering goes through
   levelColor()/renderSolid so the post-gamma intensity invariant holds.
   The waves/stripes trigger logic is waveFired() in audio.cpp
@@ -62,11 +62,38 @@ PSRAM, classic BT. Linux host.
   (SSP codes are stack-generated); do not hunt for a fixed-PIN API, the
   IDF 6.1 header only offers fixed pins for legacy pairing.
 - Channel calibration: bullet-pixel dies are unbalanced (green/blue
-  hotter than red), amber reads as white without correction. Gains are
-  applied at the END of levelColor and in calibratedColor() (the 'cal'
-  pattern's raw-channel path, no hue policy so it works in xmas mode
-  too); diag/ramp stay fully raw on purpose. 'c' + '+/-' tune live;
-  CAL_R/G/B in config.h are the baked defaults.
+  hotter than red), amber reads as white without correction. Gains
+  (CAL_*) are applied at the END of levelColor and in
+  calibratedColor(), preceded by the per-channel black cut
+  (BLACK_R/G/B in config, setBlackLevel in colors.cpp): output values
+  at or below the cut render zero. RIDE RULE (the fix for the
+  dying-gold-turns-red bug, learned on the bench): a color whose
+  green is material (>= 1/6 of its brightest channel, post-gamma)
+  dies with its green - when its rendered green is zero, red and
+  blue render zero too, so warm colors never linger mono-red at the
+  bottom; per-channel cuts alone cannot do this (each warm color's
+  green ladder is its own: gold 130, warm white 197, amber 114
+  post-gamma - no cut triple aligns them). With the rule the GREEN
+  cut is the single death knob for warm colors; BLACK_R/BLACK_B only
+  trim pure red/blue glow (and the floor probes; keep R <= G or warm
+  reds get amputated). Trace-green colors (classic cycle's magenta
+  end) are exempt. calibratedColor (diag/cal/probes) does NOT apply
+  the rule - diagnostics show raw channels. Tune the gains on the
+  'cal' pattern (white segment to neutral; 'c' cycles six
+  tunables: 3 gains + 3 cuts, cutPtr() selector, gains step 16,
+  cuts step 1). Tune the cuts on the 'floor' pattern: it fades GOLD
+  to black in a loop (p0/p1/p2 pure R/G/B probes at the same fading
+  level; obeys master; 'c' cycles CUTS ONLY, entering floor resets
+  the selection and restarts the fade); cuts are ABSOLUTE
+  post-master thresholds - tune at the running master; save the
+  printed values as BLACK_* in config.h. The 'cal' pattern's path
+  (and the floor probes) has no hue policy so it works in xmas mode
+  too; diag/ramp stay fully raw on purpose. The baked defaults live
+  in config.h (owner's current values: gains 255/200/102, cuts
+  0/0/0). The calibration is CLOSED: the ride rule + the gains' own
+  truncation carry the bottom end, and the low-intensity warm->gold
+  shift is an accepted feature (blue's ladder is the shortest; see
+  DESIGN.md).
 - The chip is silicon rev v1.0 and that is fine for this stack. The old
   NuttX deprecation story is irrelevant here, we do not use NuttX.
 
@@ -84,9 +111,13 @@ Stages:
 3. Beat detection driving the patterns. NOT STARTED.
 
 Deferred queue, owner's order: connection blinks (triple-blue pairing /
-triple-green connection), stage 3. Glow tuning implemented (AGC +
-attack/release envelope + squared contrast curve, all in src/audio.cpp
-with host tests); awaiting owner bench confirmation.
+triple-green connection), stage 3 (beat detection). Done and
+bench-confirmed: glow tuning (AGC + musical envelope, src/audio.cpp,
+host-tested). Done, awaiting the owner's bench session: the bands
+pattern (verify the musical feel, BAND_* knobs if needed). Done and
+baked: the floor black-level calibration (BLACK_*=0,0,0 - the ride
+rule does the work; the low-intensity warm->gold shift accepted as a
+feature) and the channel gains (blue gain 150 -> 102).
 
 ## Toolchain
 
@@ -115,11 +146,6 @@ Flash and monitor:
 Serial control tool, stdlib python3 only:
     ./ctl.py               # interactive
     ./ctl.py p + - g o k   # one-shot
-
-Stage 2 note: Arduino core 4.4 is recent. Before wiring in ESP32-A2DP,
-check its release notes against core 4.x; if it does not build, pin this
-project to an older platform version for stage 2 rather than patching
-the library.
 
 ## Rules
 

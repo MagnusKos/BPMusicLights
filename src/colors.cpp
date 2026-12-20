@@ -9,8 +9,12 @@ bool xmasPalette() { return xmasMode; }
 void setXmasPalette(bool on) { xmasMode = on; }
 
 static uint8_t calR = CAL_R, calG = CAL_G, calB = CAL_B;
+static uint8_t blkR = BLACK_R, blkG = BLACK_G, blkB = BLACK_B;
 
-static uint8_t calCh(uint8_t v, uint8_t gain) {
+// Final output stage per channel: values at or below the black cut
+// render zero (equalized glow onset), then the die-balance gain.
+static uint8_t outStage(uint8_t v, uint8_t cut, uint8_t gain) {
+    if (v <= cut) return 0;
     if (gain == 255) return v;  // >>8 math alone tops out at 253
     return (uint8_t)((uint16_t)v * gain >> 8);
 }
@@ -21,10 +25,17 @@ void setCalibration(uint8_t r, uint8_t g, uint8_t b) {
     calB = b;
 }
 
-Rgb calibratedColor(Rgb c, uint8_t master, bool gamma) {
+void setBlackLevel(uint8_t r, uint8_t g, uint8_t b) {
+    blkR = r;
+    blkG = g;
+    blkB = b;
+}
+
+Rgb calibratedColor(Rgb c, uint8_t level, uint8_t master, bool gamma) {
     if (gamma) c = gammaCorrect(c);
-    const Rgb out = dim(c, master);
-    return {calCh(out.r, calR), calCh(out.g, calG), calCh(out.b, calB)};
+    const Rgb out = dim(dim(c, level), master);
+    return {outStage(out.r, blkR, calR), outStage(out.g, blkG, calG),
+            outStage(out.b, blkB, calB)};
 }
 
 Hsv sanitize(Hsv c) {
@@ -98,7 +109,21 @@ Rgb levelColor(Hsv base, uint8_t level, uint8_t master, bool gamma) {
     if (gamma) rgb = gammaCorrect(rgb);
     Rgb out = dim(dim(rgb, level), master);
     // last stage: the string's own die balance
-    return {calCh(out.r, calR), calCh(out.g, calG), calCh(out.b, calB)};
+    const uint8_t r = outStage(out.r, blkR, calR);
+    const uint8_t g = outStage(out.g, blkG, calG);
+    const uint8_t b = outStage(out.b, blkB, calB);
+    // Ride rule: a color whose green is material (a sixth of its
+    // brightest channel) dies with its green. Green is what makes
+    // red read as a warm color, so once it renders zero the pixel
+    // goes dark instead of lingering mono-red. Per-channel cuts
+    // alone cannot do this: every warm color's green ladder is its
+    // own (gold 130 post-gamma, warm white 197, amber 114), so no
+    // cut values align them all. Trace-green colors (the magenta
+    // end of the classic cycle sweep) are exempt by the 1/6 test.
+    const uint8_t mx = rgb.r > rgb.g ? (rgb.r > rgb.b ? rgb.r : rgb.b)
+                                     : (rgb.g > rgb.b ? rgb.g : rgb.b);
+    if (g == 0 && (uint16_t)rgb.g * 6 >= mx) return {0, 0, 0};
+    return {r, g, b};
 }
 
 const Hsv STANDBY_COLOR = {30, 140, 255};  // amber ember

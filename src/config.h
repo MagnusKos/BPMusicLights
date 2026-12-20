@@ -38,9 +38,30 @@ constexpr uint8_t STANDBY_LEVEL = 30;
 // Discrete-RGB pixels usually run green/blue hotter than red, which
 // washes amber into white. Tune live with 'c' + '+/-' on the console,
 // then bake the values that looked right here. 255 = unchanged.
+// Owner-baked bench values; calibration closed (blue gain lowered on
+// the bench; cuts stay zero - the ride rule carries the bottom end).
 constexpr uint8_t CAL_R = 255;
 constexpr uint8_t CAL_G = 200;
-constexpr uint8_t CAL_B = 150;
+constexpr uint8_t CAL_B = 110;
+
+// --- black level (the bottom of the fade) ---
+// With the ride rule (a color whose green is material dies with its
+// green, see levelColor) the GREEN cut is the single death knob for
+// every warm color: output values at or below the cut render zero.
+// The red and blue cuts only trim the dim glow of pure red / pure
+// blue content and the floor probes. Tune on the `floor` pattern at
+// the master the device runs. 0 = unchanged.
+constexpr uint8_t BLACK_R = 0;
+constexpr uint8_t BLACK_G = 0;
+constexpr uint8_t BLACK_B = 0;
+
+// --- floor pattern: the fade loop that tunes the cuts above ---
+// The strip fades gold to black and restarts; the exponential
+// decay slows as it falls, dwelling at the bottom levels the cuts
+// affect. p0/p1/p2 show pure R/G/B at the same fading level.
+constexpr uint8_t FLOOR_FADE_START = 40;   // restart level of the loop
+constexpr uint8_t FLOOR_FADE_RATE = 4;     // decay per 256 per frame
+constexpr uint8_t FLOOR_HOLD_FRAMES = 40;  // dark pause before restart
 
 // --- audio glow tuning ---
 // AGC_FLOOR: the quietest sustained audio energy that still reads as
