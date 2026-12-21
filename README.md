@@ -101,7 +101,27 @@ stack internals and the debugging history: DESIGN.md.
 
 Stage 1 done. Stage 2 done and phone-verified: pairing (numeric
 comparison, 'y' gate, bond persists across power loss via NVS),
-connection, audio reception. Deferred, in owner's priority order:
-glow tuning (the energy scaling is a first guess), connection blinks
-(triple-blue pairing, triple-green connection), then stage 3 beat
-detection.
+connection, audio reception. Calibration closed: gamma, channel
+gains (255/200/110), black level carried by the ride rule (cuts
+stay 0), and the low-intensity warm-to-gold shift accepted as a
+feature. Deferred, in owner's priority order: connection blinks
+(triple-blue pairing, triple-green connection), the bands pattern
+bench check, then stage 3 beat detection.
+
+## License
+
+MPL-2.0 (see LICENSE). File-level copyleft: anyone distributing a
+product built on this code must publish the source of every file
+taken from this project, modifications included, under MPL-2.0, and
+keep the copyright notices in those files intact. Their own new
+files may be under any license, including closed source.
+
+The default MPL-2.0 text also designates GPL-3 (and LGPL/AGPL) as
+secondary licenses, so this code can still be incorporated into
+GPL-3 projects later. Dependency licenses (all compatible, pinned
+by platformio.ini): Arduino ESP32 core LGPL-2.1-or-later, Adafruit
+NeoPixel LGPL-3.0, ESP32-A2DP and the Espressif IDF precompiled
+libraries Apache-2.0, the Espressif binary blobs (libbt, libphy,
+...) under Espressif's redistribution notice. Note for closed
+derivatives: the LGPL libraries still require user-relinkable
+object files and their sources.

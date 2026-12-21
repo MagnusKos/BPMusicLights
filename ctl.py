@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The BPMusicLights Authors
+# SPDX-License-Identifier: MPL-2.0
 # Control the BPMusicLights stage-1 firmware over serial. Keys mirror the
 # firmware console: p next pattern, + / - brightness, g gamma, o color
 # order, k 400/800 kHz, ? help.

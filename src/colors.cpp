@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 The BPMusicLights Authors
+// SPDX-License-Identifier: MPL-2.0
 #include "colors.h"
 #include <cmath>
 #include "config.h"

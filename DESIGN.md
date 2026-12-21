@@ -115,7 +115,7 @@ minimal instrument.)
 
 The calibration is closed: cuts are all zero (the ride rule plus the
 gains' own truncation do all the work), and the blue gain was lowered
-on the bench to 102 (config.h: 255/200/102). One behavior is
+on the bench to 110 (config.h: 255/200/110). One behavior is
 accepted as a feature: at low intensity warm colors shift toward
 gold. Blue's ladder is the shortest (the blue channel is 45-51% of
 red post-gamma and carries the smallest gain), so blue truncates

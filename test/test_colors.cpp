@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 The BPMusicLights Authors
+// SPDX-License-Identifier: MPL-2.0
 // Host-side checks for the color pipeline. No framework on purpose:
 // g++ -std=c++17 -Wall -Wextra -Isrc src/colors.cpp test/test_colors.cpp
 #include <cstdio>

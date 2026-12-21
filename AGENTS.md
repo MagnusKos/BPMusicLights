@@ -89,7 +89,7 @@ PSRAM, classic BT. Linux host.
   printed values as BLACK_* in config.h. The 'cal' pattern's path
   (and the floor probes) has no hue policy so it works in xmas mode
   too; diag/ramp stay fully raw on purpose. The baked defaults live
-  in config.h (owner's current values: gains 255/200/102, cuts
+  in config.h (owner's current values: gains 255/200/110, cuts
   0/0/0). The calibration is CLOSED: the ride rule + the gains' own
   truncation carry the bottom end, and the low-intensity warm->gold
   shift is an accepted feature (blue's ladder is the shortest; see
@@ -117,7 +117,7 @@ host-tested). Done, awaiting the owner's bench session: the bands
 pattern (verify the musical feel, BAND_* knobs if needed). Done and
 baked: the floor black-level calibration (BLACK_*=0,0,0 - the ride
 rule does the work; the low-intensity warm->gold shift accepted as a
-feature) and the channel gains (blue gain 150 -> 102).
+feature) and the channel gains (blue gain 150 -> 110).
 
 ## Toolchain
 
@@ -146,6 +146,18 @@ Flash and monitor:
 Serial control tool, stdlib python3 only:
     ./ctl.py               # interactive
     ./ctl.py p + - g o k   # one-shot
+
+## License
+
+MPL-2.0 (LICENSE, SPDX + copyright lines in every source file;
+copyright holder is "The BPMusicLights Authors" - the owner can
+swap in a real name or handle). Deliberate choice after weighing
+GPL-3: derivatives must republish this project's files with their
+modifications and keep the notices, but their own additions may
+stay closed. Deps: Arduino core LGPL-2.1+, NeoPixel LGPL-3.0,
+ESP-IDF libs + ESP32-A2DP Apache-2.0 - all combine with MPL. The
+default MPL-2.0 secondary license (GPL-3) keeps the upgrade path
+open if the owner ever wants it back.
 
 ## Rules
 
