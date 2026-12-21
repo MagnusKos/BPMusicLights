@@ -139,9 +139,11 @@ than trimming code.
 Host-side color and audio checks, no framework:
     g++ -std=c++17 -Wall -Wextra -Isrc src/colors.cpp src/audio.cpp test/test_colors.cpp -o /tmp/test_colors && /tmp/test_colors
 
-Flash and monitor:
+Flash and monitor (release env, the default - no bench patterns/keys):
     pio run -t upload
     pio device monitor   (115200)
+Bench env (adds diag/ramp/floor/cal + 'c'/'o'/'k', for retuning):
+    pio run -e esp32dev-bench -t upload
 
 Serial control tool, stdlib python3 only:
     ./ctl.py               # interactive

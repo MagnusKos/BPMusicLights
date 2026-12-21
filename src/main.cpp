@@ -9,12 +9,19 @@
 #include "colors.h"
 #include "audio.h"
 
-// Stage 2: Bluetooth A2DP sink. Phone connects -> patterns yield to the
-// connected state: warm-white standby while paused, an energy glow while
-// PCM frames flow. Disconnect -> patterns come back.
-
-enum Pattern { P_DIAG, P_RAMP, P_FLOOR, P_CAL, P_STATIC, P_TWINKLE, P_CHASE, P_CYCLE, P_COUNT };
-const char* const PATTERN_NAMES[P_COUNT] = {"diag", "ramp", "floor", "cal", "static", "twinkle", "chase", "cycle"};
+// Bench patterns (diag, ramp, floor, cal) and their tuning keys ('c',
+// 'o', 'k') compile only in the bench build (pio run -e
+// esp32dev-bench). The release build cycles the real patterns only.
+enum Pattern {
+#ifdef BPML_BENCH
+    P_DIAG, P_RAMP, P_FLOOR, P_CAL,
+#endif
+    P_STATIC, P_TWINKLE, P_CHASE, P_CYCLE, P_COUNT };
+const char* const PATTERN_NAMES[P_COUNT] = {
+#ifdef BPML_BENCH
+    "diag", "ramp", "floor", "cal",
+#endif
+    "static", "twinkle", "chase", "cycle"};
 
 // Audio patterns: active while a phone is connected and audio flows.
 // Separate set from the disconnected patterns; 'p' cycles whichever
@@ -38,11 +45,13 @@ static bool gammaOn = true;
 static int orderIdx = 0;  // RGB to start; run DIAG and press 'o' until p0 is red
 static bool khz400 = LED_KHZ400_DEFAULT;
 
+#ifdef BPML_BENCH
 // Live channel calibration state (see 'c' key). When a channel is
 // selected, +/- adjust its gain instead of brightness.
 static uint8_t calR = CAL_R, calG = CAL_G, calB = CAL_B;
 static uint8_t blackR = BLACK_R, blackG = BLACK_G, blackB = BLACK_B;
 static int calChannel = -1;  // -1 none, 0..2 gains R/G/B, 3..5 cuts R/G/B
+#endif
 
 static const uint8_t ORDERS[] = {NEO_RGB, NEO_GRB, NEO_RBG, NEO_BRG, NEO_GBR, NEO_BGR};
 static const char* const ORDER_NAMES[] = {"RGB", "GRB", "RBG", "BRG", "GBR", "BGR"};
@@ -118,9 +127,14 @@ static void printState() {
 }
 
 static void printHelp() {
+#ifdef BPML_BENCH
     Serial.println("keys: p next pattern | +/- brightness or cal | g gamma | o color order | k 400/800kHz | b bt status | y accept pairing | x xmas palette | c cal channel | ? help");
+#else
+    Serial.println("keys: p next pattern | +/- brightness | g gamma | b bt status | y accept pairing | x xmas palette | ? help");
+#endif
 }
 
+#ifdef BPML_BENCH
 static void printCal() {
     if (pattern == P_FLOOR) {
         static const char* const CUT[4] = {"none", "R cut", "G cut", "B cut"};
@@ -134,6 +148,7 @@ static void printCal() {
     Serial.printf("cal: R=%d G=%d B=%d  black R=%d G=%d B=%d (adjusting %s)\n",
                   calR, calG, calB, blackR, blackG, blackB, CH[calChannel + 1]);
 }
+#endif
 
 // Runtime Bluetooth diagnostics: the Arduino core compiles IDF logging
 // down to errors-only, so the stack's own progress messages are invisible.
@@ -177,6 +192,7 @@ static void clearAll() {
 
 // --- patterns (disconnected state) ---
 
+#ifdef BPML_BENCH  // bench patterns: diag, ramp, floor, cal
 static void renderDiag() {
     // Raw channel test, bypasses gamma/policy/brightness on purpose.
     clearAll();
@@ -244,6 +260,7 @@ static void renderCal() {
         strip->setPixelColor(i, out.r, out.g, out.b);
     }
 }
+#endif  // bench patterns
 
 static void renderStatic() {
     for (int i = 0; i < LED_COUNT; i++) setPixel(i, activePalette()[0]);
@@ -371,6 +388,7 @@ static void selectPattern(int p) {
         for (auto& p : px) p.level = 0;
     }
     printState();
+#ifdef BPML_BENCH
     if (pattern == P_RAMP) {
         Serial.println("RAMP: raw grayscale, ignores brightness; 'g' toggles gamma.");
     }
@@ -392,6 +410,7 @@ static void selectPattern(int p) {
         Serial.println("DIAG: p0=RED p1=GREEN p2=BLUE p3=WHITE p4=GRAY (raw).");
         Serial.println("If p0 is not red, press 'o' until it is.");
     }
+#endif
 }
 
 static void selectAudioPattern(int p) {
@@ -399,6 +418,7 @@ static void selectAudioPattern(int p) {
     printState();
 }
 
+#ifdef BPML_BENCH
 static uint8_t* calPtr() {
     switch (calChannel) {
         case 0: return &calR;
@@ -434,6 +454,7 @@ static void adjustCal(int delta) {
     }
     printCal();
 }
+#endif
 
 static void handleSerial() {
     while (Serial.available()) {
@@ -446,26 +467,27 @@ static void handleSerial() {
                     selectPattern((pattern + 1) % P_COUNT);
                 break;
             case '+':
-                if (calChannel >= 0)
-                    adjustCal(+1);
-                else {
-                    brightness = (brightness > 255 - 16) ? 255 : brightness + 16;
-                    printState();
-                }
+#ifdef BPML_BENCH
+                if (calChannel >= 0) { adjustCal(+1); break; }
+#endif
+                brightness = (brightness > 255 - 16) ? 255 : brightness + 16;
+                printState();
                 break;
             case '-':
-                if (calChannel >= 0)
-                    adjustCal(-1);
-                else {
-                    brightness = (brightness >= 16) ? brightness - 16 : 0;
-                    printState();
-                }
+#ifdef BPML_BENCH
+                if (calChannel >= 0) { adjustCal(-1); break; }
+#endif
+                brightness = (brightness >= 16) ? brightness - 16 : 0;
+                printState();
                 break;
             case 'g': gammaOn = !gammaOn; printState(); break;
+#ifdef BPML_BENCH
             case 'o': orderIdx = (orderIdx + 1) % 6; rebuildStrip(); printState(); break;
             case 'k': khz400 = !khz400; rebuildStrip(); printState(); break;
+#endif
             case 'b': printBTStatus(); break;
             case 'x': setXmasPalette(!xmasPalette()); printState(); break;
+#ifdef BPML_BENCH
             case 'c':
                 if (pattern == P_FLOOR)
                     calChannel = (calChannel < 3) ? 3 : (calChannel < 5 ? calChannel + 1 : -1);
@@ -473,6 +495,7 @@ static void handleSerial() {
                     calChannel = (calChannel + 2) % 7 - 1;  // none,R,G,B,Rcut,Gcut,Bcut
                 printCal();
                 break;
+#endif
             case 'y':
                 if (pairingPending) {
                     pairingPending = false;
@@ -502,7 +525,11 @@ void setup() {
     randomSeed(analogRead(0));  // seed only, noise quality irrelevant here
     rebuildStrip();
     Serial.println();
+#ifdef BPML_BENCH
+    Serial.println("BPMusicLights stage 2: bluetooth (bench build)");
+#else
     Serial.println("BPMusicLights stage 2: bluetooth");
+#endif
     Serial.printf("pair with: %s\n", BT_NAME);
     printHelp();
     pattern = patternFromName(DEFAULT_PATTERN, PATTERN_NAMES, P_COUNT, P_STATIC);
@@ -547,10 +574,12 @@ void loop() {
             }
         } else {
             switch (pattern) {
+#ifdef BPML_BENCH
                 case P_DIAG:    renderDiag();      break;
                 case P_RAMP:    renderRamp();      break;
                 case P_FLOOR:   renderFloor();     break;
                 case P_CAL:     renderCal();       break;
+#endif
                 case P_STATIC:  renderStatic();    break;
                 case P_TWINKLE: renderTwinkle();   break;
                 case P_CHASE:   renderChase(now);  break;

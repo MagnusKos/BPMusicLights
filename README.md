@@ -62,14 +62,19 @@ Layout:
 Build, flash, watch (if `pio` is not found in a new terminal, run
 `source ~/.bashrc` or reopen the terminal, the PATH line is there):
 
-    pio run
+    pio run                 # release build: the real patterns only
     pio run -t upload
     pio device monitor
+
+The bench build adds the calibration/wiring patterns (diag, ramp,
+floor, cal) and their keys; flash it when the string needs retuning:
+
+    pio run -e esp32dev-bench -t upload
 
 Control without the monitor:
 
     ./ctl.py                # interactive, q quits
-    ./ctl.py p + + - g o k  # one-shot keys
+    ./ctl.py p + + - g  # one-shot keys
 
 Port defaults to /dev/ttyUSB0, override with BPML_PORT. Stdlib python3,
 no extra packages needed.
@@ -78,10 +83,10 @@ Host-side checks for the color and audio logic:
 
     g++ -std=c++17 -Wall -Wextra -Isrc src/colors.cpp src/audio.cpp test/test_colors.cpp -o /tmp/test_colors && /tmp/test_colors
 
-The console keys, at 115200 baud: `p` next pattern, `+`/`-` brightness
-(or the selected calibration channel), `g` gamma, `o` color order, `k`
-400/800 kHz, `b` bluetooth status, `y` accept pairing, `x` xmas
-palette, `c` calibration channel, `?` help.
+The console keys, at 115200 baud: `p` next pattern, `+`/`-` brightness,
+`g` gamma, `b` bluetooth status, `y` accept pairing, `x` xmas
+palette, `?` help. The bench build additionally has `o` color order,
+`k` 400/800 kHz and `c` calibration channel, for the tuning patterns.
 
 ## Bluetooth
 

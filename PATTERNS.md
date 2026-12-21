@@ -5,6 +5,11 @@ audio patterns run while a phone is connected and music plays. The `p`
 key (serial console, `./ctl.py p`) cycles whichever set is active. The
 state line shows both selections, e.g. `pattern=twinkle audio=glow`.
 
+The four bench patterns (`diag`, `ramp`, `floor`, `cal` - wiring and
+calibration tools) are compiled only in the bench build, `pio run -e
+esp32dev-bench -t upload`; the release firmware cycles the real
+patterns only (static, twinkle, chase, cycle).
+
 Boot defaults come from `src/config.h`: `DEFAULT_PATTERN` and
 `DEFAULT_AUDIO_PATTERN` accept any name from the lists below, so a
 freshly flashed device starts in the pattern of choice with no serial
@@ -19,6 +24,16 @@ accepted behavior, see DESIGN.md. How levels, brightness and
 calibration compose, and the rendering invariants, live in DESIGN.md.
 
 ## Classic patterns (no connection)
+
+- `static`: the whole strip in one color, warm white in classic mode,
+  red in xmas mode (the first palette entry of the active mode).
+- `twinkle`: random bulbs light up in palette colors and fade out.
+- `chase`: a comet in a palette color runs along the strip, the color
+  changes every few seconds.
+- `cycle`: a slow hue sweep: the full wheel in classic mode, the
+  red-yellow-green arc in xmas mode.
+  
+### Benchmark patterns (available in benchmark build)
 
 - `diag`: raw channel test. p0 red, p1 green, p2 blue, p3 white, p4
   gray, the rest off. Raw on purpose: no brightness, no gamma, no
@@ -48,13 +63,6 @@ calibration compose, and the rendering invariants, live in DESIGN.md.
   cuts), `+`/`-` adjust the selected one (gains step 16, cuts step 1),
   the gain target is a neutral white segment. The black cuts are
   tuned on `floor`. The full method and the math: DESIGN.md.
-- `static`: the whole strip in one color, warm white in classic mode,
-  red in xmas mode (the first palette entry of the active mode).
-- `twinkle`: random bulbs light up in palette colors and fade out.
-- `chase`: a comet in a palette color runs along the strip, the color
-  changes every few seconds.
-- `cycle`: a slow hue sweep: the full wheel in classic mode, the
-  red-yellow-green arc in xmas mode.
 
 ## Audio patterns (connected, music playing)
 
