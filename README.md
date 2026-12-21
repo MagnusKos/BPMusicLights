@@ -4,9 +4,9 @@ Have you ever dreamed of a light-and-music display system? How about a set of mu
 And what if you were to attach those very lights to your backpack? _Oh, good grief..._
 
 Yes, that's exactly what this project is about! Now you can delight everyone around you with lively, 
-flashing lights—all by spending just a few minutes connecting some cheap components ordered from China! 
-Simply pair your phone via Bluetooth to your shiny new gadget, play your favorite music, 
-and you're all set. And if your phone supports streaming audio to multiple devices at once, 
+flashing lights – all by spending just a few minutes connecting some cheap components ordered from China! 
+Simply pair your phone with your shiny new gadget via Bluetooth, play your favorite music, and you're all set.
+And if your phone supports streaming audio to multiple devices at once, 
 you could even host a full-blown rave right outside your apartment building! 
 _Just watch out for any rotten tomatoes..._
 
@@ -96,17 +96,6 @@ Connected and playing, the audio patterns run, a separate set also
 cycled with `p`. Paused music falls back to a dim amber standby. The
 full pattern catalog: PATTERNS.md. The pairing-gate rationale, the
 stack internals and the debugging history: DESIGN.md.
-
-## Status
-
-Stage 1 done. Stage 2 done and phone-verified: pairing (numeric
-comparison, 'y' gate, bond persists across power loss via NVS),
-connection, audio reception. Calibration closed: gamma, channel
-gains (255/200/110), black level carried by the ride rule (cuts
-stay 0), and the low-intensity warm-to-gold shift accepted as a
-feature. Deferred, in owner's priority order: connection blinks
-(triple-blue pairing, triple-green connection), the bands pattern
-bench check, then stage 3 beat detection.
 
 ## License
 
