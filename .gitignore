@@ -1,2 +1,5 @@
 /.pio
 /__pycache__
+
+# FreeCAD things
+/freecad/*.FCBak
