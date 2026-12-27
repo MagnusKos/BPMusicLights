@@ -16,6 +16,11 @@ PSRAM, classic BT. Linux host.
 - 50 WS2811 pixels, 5V string, one addressable pixel per bulb.
 - Data pin: one of GPIO 16/17/18/25/26/27, through a 330-470R series
   resistor. ESP32 GND tied to PSU GND. PSU is external 5V 3A.
+- The BOOT button (GPIO0, pressed = LOW, on-board pull-up) is the
+  pattern button: one press = the serial 'p' key on the active mode
+  (cyclePattern() in main.cpp, edge-detected in the 20 ms frame loop).
+  GPIO0 is a strapping pin: holding BOOT during power-up enters the
+  ROM bootloader - the reflash entry. Don't wire anything else to it.
 - String bench-verified: RGB color order, decodes both 400 and 800 kHz
   (400 is the default, kept for timing margin). Re-check with diag/'k'
   only if the wiring changes.
@@ -47,14 +52,14 @@ PSRAM, classic BT. Linux host.
   'p' cycles whichever set is active. All rendering goes through
   levelColor()/renderSolid so the post-gamma intensity invariant holds.
   The waves/stripes trigger logic is waveFired() in audio.cpp
-  (host-tested). PATTERNS.md is the canonical pattern catalog; keep it
+  (host-tested). docs/Patterns.md is the canonical pattern catalog; keep it
   in sync when adding patterns. Boot defaults are DEFAULT_PATTERN /
   DEFAULT_AUDIO_PATTERN in config.h, matched by name at boot with a
   fallback + warning.
 - Planned audio patterns (owner wants): beat detection (cheap IIR band
   filter + energy threshold; band-splitting itself is DONE: the bands
   pattern, 8 IIR biquads in audio.cpp, host-tested with tones, see the
-  DESIGN.md agony-of-choice note for why no FFT/Goertzel). Full FFT
+  docs/Design.md agony-of-choice note for why no FFT/Goertzel). Full FFT
   (esp-dsp) only for spectrum visuals; flash is at ~85%, switch the
   partition scheme when adding it.
 - Pairing: numeric comparison gated by 'y' (PAIRING_REQUIRE_CONFIRM in
@@ -93,7 +98,7 @@ PSRAM, classic BT. Linux host.
   0/0/0). The calibration is CLOSED: the ride rule + the gains' own
   truncation carry the bottom end, and the low-intensity warm->gold
   shift is an accepted feature (blue's ladder is the shortest; see
-  DESIGN.md).
+  docs/Design.md).
 - The chip is silicon rev v1.0 and that is fine for this stack. The old
   NuttX deprecation story is irrelevant here, we do not use NuttX.
 

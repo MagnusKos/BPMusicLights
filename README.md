@@ -59,8 +59,10 @@ Power: external 5V PSU, 3A or better. 50 pixels at full white is about
 
 Data from a GPIO through a 330 to 470 ohm resistor into the string input.
 Usable pins: 16, 17, 18, 25, 26, 27. Stay away from strapping pins
-(0, 2, 12, 15). Find the input end of the string first, there is usually
-an arrow on the pixel PCBs showing the data direction.
+(0, 2, 12, 15) - GPIO0 is taken by the dev board's BOOT button, which
+the firmware uses as the pattern button. Find the input end of the
+string first, there is usually an arrow on the pixel PCBs showing the
+data direction.
 
 The PSU ground and the ESP32 ground must be connected, otherwise the data
 signal has no reference.
@@ -96,9 +98,11 @@ Host-side checks for the color and audio logic:
     g++ -std=c++17 -Wall -Wextra -Isrc src/colors.cpp src/audio.cpp test/test_colors.cpp -o /tmp/test_colors && /tmp/test_colors
 
 The console keys, at 115200 baud: `p` next pattern, `+`/`-` brightness,
-`g` gamma, `b` bluetooth status, `y` accept pairing, `x` xmas
-palette, `?` help. The bench build additionally has `o` color order,
-`k` 400/800 kHz and `c` calibration channel, for the tuning patterns.
+`g` gamma, `b` bluetooth status, `y` accept pairing, `x` xmas palette,
+`?` help. The bench build additionally has `o` color order, `k`
+400/800 kHz and `c` calibration channel, for the tuning patterns.
+Without a serial connection at all, pressing the dev board's **BOOT
+button** does what `p` does - cycles the active pattern set.
 
 ### Bluetooth
 

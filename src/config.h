@@ -7,6 +7,12 @@
 constexpr int LED_PIN = 27;     // data pin (allowed: 16,17,18,25,26,27)
 constexpr int LED_COUNT = 50;   // bulbs on the string
 
+// The dev board's BOOT button: GPIO0, pressed = LOW (on-board pull-up).
+// A press acts like the serial 'p' key - cycles the active pattern set.
+// GPIO0 is a strapping pin: holding BOOT during power-up enters the ROM
+// bootloader instead, which is also the reflash entry.
+constexpr int BUTTON_PIN = 0;
+
 // --- driver flags to tune against the real string ---
 // Bench-verified: this string decodes both 400 and 800 kHz. 400 is kept
 // for the wider timing margin on the below-spec 3.3V data signal.

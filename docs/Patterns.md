@@ -2,7 +2,8 @@
 
 Two pattern sets: classic patterns run while no phone is connected,
 audio patterns run while a phone is connected and music plays. The `p`
-key (serial console, `./ctl.py p`) cycles whichever set is active. The
+key (serial console, `./ctl.py p`) cycles whichever set is active; the
+dev board's BOOT button does the same without a serial connection. The
 state line shows both selections, e.g. `pattern=twinkle audio=glow`.
 
 The four bench patterns (`diag`, `ramp`, `floor`, `cal` - wiring and

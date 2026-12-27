@@ -456,15 +456,21 @@ static void adjustCal(int delta) {
 }
 #endif
 
+static void cyclePattern() {
+    // Shared by the serial 'p' key and the BOOT button: cycle the
+    // pattern set of the active mode (audio when connected, classic
+    // otherwise).
+    if (a2dp.is_connected())
+        selectAudioPattern((audioPattern + 1) % AP_COUNT);
+    else
+        selectPattern((pattern + 1) % P_COUNT);
+}
+
 static void handleSerial() {
     while (Serial.available()) {
         switch (Serial.read()) {
             case 'p': case ' ':
-                // 'p' cycles the pattern set of the active mode
-                if (a2dp.is_connected())
-                    selectAudioPattern((audioPattern + 1) % AP_COUNT);
-                else
-                    selectPattern((pattern + 1) % P_COUNT);
+                cyclePattern();
                 break;
             case '+':
 #ifdef BPML_BENCH
@@ -523,6 +529,7 @@ void setup() {
     Serial.begin(115200);
     delay(300);
     randomSeed(analogRead(0));  // seed only, noise quality irrelevant here
+    pinMode(BUTTON_PIN, INPUT);  // the on-board BOOT button pull-up
     rebuildStrip();
     Serial.println();
 #ifdef BPML_BENCH
@@ -559,6 +566,12 @@ void loop() {
     }
     if (now - lastFrame >= FRAME_MS) {
         lastFrame = now;
+        // BOOT button: another 'p'. The 20 ms frame rate debounces; the
+        // action fires on the press edge only.
+        const bool pressed = digitalRead(BUTTON_PIN) == LOW;
+        static bool buttonPrev = false;
+        if (pressed && !buttonPrev) cyclePattern();
+        buttonPrev = pressed;
         if (bt) {
             if (now - lastAudioMs < AUDIO_TIMEOUT_MS) {
                 switch (audioPattern) {
