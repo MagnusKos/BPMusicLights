@@ -1,5 +1,14 @@
 # BPMusicLights
 
+![PlatformIO](https://shields.io/badge/Build%20with-PlatformIO-E37B0D?style=flat&logo=platformio&logoColor=white)
+![FreeCAD](https://img.shields.io/badge/Modeled%20in-FreeCAD-%23418FDE.svg?style=flat&logo=freecad&logoColor=white)
+[![License: MPL 2.0](https://custom-icon-badges.demolab.com/badge/License-MPL_2.0-brightgreen?style=flat&logo=law&logoColor=white)](./LICENSE)
+
+
+<img src="./docs/assets/bp_logo.png?raw=true"
+ align="right" width="200" alt="Logo by LoafLoading" />
+
+
 Have you ever dreamed of a light-and-music display system? How about a set of musical fairy lights? 
 And what if you were to attach those very lights to your backpack? _Oh, good grief..._
 
@@ -10,6 +19,7 @@ And if your phone supports streaming audio to multiple devices at once,
 you could even host a full-blown rave right outside your apartment building! 
 _Just watch out for any rotten tomatoes..._
 
+
 ## What the heck actually
 
 _BP_ stands for _BackPack_, so the intended name is _BackPackMusicLights_.
@@ -18,7 +28,18 @@ A phone connects to this thing over Bluetooth and plays music. There is no
 speaker. The device takes the audio samples from the stream, watches for
 the beat, and blinks a strand of 50 RGB pixels in time with the music.
 
-## Hardware
+## Docs
+
+Here are links to files containing documents, in case you’re interested
+in reading more about the project:
+
+- [Project's design](./docs/Design.md)
+- [Lights patterns](./docs/Patterns.md)
+- [Physical assembly instructions](./docs/Assembly.md)
+
+## Basic info
+
+### Hardware
 
 ESP-WROOM-32 dev board (FCC ID 2AC7Z-ESPWROOM32). The chip is an
 ESP32-D0WDQ6, silicon revision v1.0, confirmed with esptool. Revision v1.0
@@ -34,7 +55,7 @@ One bulb is one addressable pixel, so full per-bulb RGB control.
 Power: external 5V PSU, 3A or better. 50 pixels at full white is about
 3A. Only data and ground go to the ESP32.
 
-## Wiring
+### Wiring
 
 Data from a GPIO through a 330 to 470 ohm resistor into the string input.
 Usable pins: 16, 17, 18, 25, 26, 27. Stay away from strapping pins
@@ -46,18 +67,9 @@ signal has no reference.
 
 More hardware notes (antenna clearance, level shifting, power
 injection, the bench measurements on this particular string) live in
-DESIGN.md.
+docs/Design.md.
 
-## Software
-
-Layout:
-
-- `platformio.ini` - build config, all versions pinned
-- `src/config.h` - every tunable in one place
-- `src/colors.*` - the color pipeline, pure C++, host-testable
-- `src/audio.*` - PCM energy and the glow envelope, also host-testable
-- `src/main.cpp` - the strip driver, the patterns, the Bluetooth sink,
-  and a serial console for live tuning
+### Software
 
 Build, flash, watch (if `pio` is not found in a new terminal, run
 `source ~/.bashrc` or reopen the terminal, the PATH line is there):
@@ -88,7 +100,7 @@ The console keys, at 115200 baud: `p` next pattern, `+`/`-` brightness,
 palette, `?` help. The bench build additionally has `o` color order,
 `k` 400/800 kHz and `c` calibration channel, for the tuning patterns.
 
-## Bluetooth
+### Bluetooth
 
 The device shows up in the phone's Bluetooth settings as `BPMusicLights`
 (`BT_NAME` in config.h).
@@ -99,8 +111,8 @@ on the serial console, and pairing completes when you send `y`.
 With no phone connected, the classic patterns run and `p` cycles them.
 Connected and playing, the audio patterns run, a separate set also
 cycled with `p`. Paused music falls back to a dim amber standby. The
-full pattern catalog: PATTERNS.md. The pairing-gate rationale, the
-stack internals and the debugging history: DESIGN.md.
+full pattern catalog: docs/Patterns.md. The pairing-gate rationale, the
+stack internals and the debugging history: docs/Design.md.
 
 ## License
 
