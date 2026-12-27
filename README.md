@@ -3,6 +3,8 @@
 ![PlatformIO](https://shields.io/badge/Build%20with-PlatformIO-E37B0D?style=flat&logo=platformio&logoColor=white)
 ![FreeCAD](https://img.shields.io/badge/Modeled%20in-FreeCAD-%23418FDE.svg?style=flat&logo=freecad&logoColor=white)
 [![License: MPL 2.0](https://custom-icon-badges.demolab.com/badge/License-MPL_2.0-brightgreen?style=flat&logo=law&logoColor=white)](./LICENSE)
+[![ZeroVer](https://shields.io/badge/ZeroVer-v0.x-blue?style=flat&logo=semanticrelease&logoColor=white)](https://0ver.org)
+
 
 
 <img src="./docs/assets/bp_logo.png?raw=true"
@@ -27,6 +29,23 @@ _BP_ stands for _BackPack_, so the intended name is _BackPackMusicLights_.
 A phone connects to this thing over Bluetooth and plays music. There is no
 speaker. The device takes the audio samples from the stream, watches for
 the beat, and blinks a strand of 50 RGB pixels in time with the music.
+
+<details open>
+  <summary><b>Hide this movie theatre</b></summary>
+  <br>
+  <table>
+    <tr>
+      <td align="center">
+        <img src="./docs/assets/demo_static.webp" width="360">
+        </img>
+      </td>
+      <td align="center">
+        <img src="./docs/assets/demo_audio.webp" width="360">
+        </img>
+      </td>
+    </tr>
+  </table>
+</details>
 
 ## Docs
 
