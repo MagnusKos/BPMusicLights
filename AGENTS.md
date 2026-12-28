@@ -1,6 +1,9 @@
 # AGENTS.md
 
-Working notes for anyone (or anything) touching this repo.
+Working notes for anyone (or anything) touching this repo. Durable
+facts and rules only - the volatile session state (work queue, board
+status, recent gotchas) lives in HANDOFF.md, a local untracked file:
+read it first in a new session, rewrite it whole at session end.
 
 ## Environment
 
@@ -93,12 +96,10 @@ PSRAM, classic BT. Linux host.
   post-master thresholds - tune at the running master; save the
   printed values as BLACK_* in config.h. The 'cal' pattern's path
   (and the floor probes) has no hue policy so it works in xmas mode
-  too; diag/ramp stay fully raw on purpose. The baked defaults live
-  in config.h (owner's current values: gains 255/200/110, cuts
-  0/0/0). The calibration is CLOSED: the ride rule + the gains' own
-  truncation carry the bottom end, and the low-intensity warm->gold
-  shift is an accepted feature (blue's ladder is the shortest; see
-  docs/Design.md).
+  too; diag/ramp stay fully raw on purpose. The baked values live in
+  config.h; the low-intensity warm->gold shift is an accepted feature
+  (blue's ladder is the shortest; see docs/Design.md). Session state
+  (tuning progress, current values) lives in HANDOFF.md.
 - The chip is silicon rev v1.0 and that is fine for this stack. The old
   NuttX deprecation story is irrelevant here, we do not use NuttX.
 
@@ -115,14 +116,9 @@ Stages:
    audio + standby/glow work).
 3. Beat detection driving the patterns. NOT STARTED.
 
-Deferred queue, owner's order: connection blinks (triple-blue pairing /
-triple-green connection), stage 3 (beat detection). Done and
-bench-confirmed: glow tuning (AGC + musical envelope, src/audio.cpp,
-host-tested). Done, awaiting the owner's bench session: the bands
-pattern (verify the musical feel, BAND_* knobs if needed). Done and
-baked: the floor black-level calibration (BLACK_*=0,0,0 - the ride
-rule does the work; the low-intensity warm->gold shift accepted as a
-feature) and the channel gains (blue gain 150 -> 110).
+The live work queue, done/awaiting status and bench state live in
+HANDOFF.md (local, untracked). Durable results of finished work are
+folded into the sections above.
 
 ## Toolchain
 
@@ -152,7 +148,7 @@ Bench env (adds diag/ramp/floor/cal + 'c'/'o'/'k', for retuning):
 
 Serial control tool, stdlib python3 only:
     ./ctl.py               # interactive
-    ./ctl.py p + - g o k   # one-shot
+    ./ctl.py p + - g   # one-shot
 
 ## License
 
@@ -168,6 +164,7 @@ open if the owner ever wants it back.
 
 ## Rules
 
-Do not run git. The owner stages and commits himself. Write files and
-report what changed. Do not add "for later" code or scaffolding nobody
-asked for.
+Git: read operations (status, log, diff, show) are allowed when the
+owner asks; all write operations (stage, commit, branch, tag, push,
+merge) are the owner's alone. Write files and report what changed. Do
+not add "for later" code or scaffolding nobody asked for.

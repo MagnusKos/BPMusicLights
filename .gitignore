@@ -3,3 +3,6 @@
 
 # FreeCAD things
 /freecad/*.FCBak
+
+# Local session state, never committed
+/HANDOFF.md
